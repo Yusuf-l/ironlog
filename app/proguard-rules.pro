@@ -1,0 +1,3 @@
+-keepattributes *Annotation*, Signature, InnerClasses, EnclosingMethod
+-keep class com.ironlog.fitnesstracker.data.export.** { *; }
+-keep class com.ironlog.fitnesstracker.data.local.entity.** { *; }

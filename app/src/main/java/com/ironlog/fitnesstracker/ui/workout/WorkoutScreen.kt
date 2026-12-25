@@ -251,7 +251,10 @@ fun WorkoutScreen(
                                         )
                                     }
                                     Spacer(modifier = Modifier.width(4.dp))
-                                    CategoryBadge(activeWorkout.workout.category)
+                                    CategoryBadge(
+                                        category = activeWorkout.workout.category,
+                                        customLabel = activeWorkout.workout.customSplitLabel
+                                    )
                                     Spacer(modifier = Modifier.width(8.dp))
                                     Text(
                                         text = if (state.isHistoricalEdit) "Editing History" else "Active Session",
@@ -468,7 +471,10 @@ private fun StartWorkoutLauncher(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                CategoryBadge(inProgressWorkout.workout.category)
+                                CategoryBadge(
+                                    category = inProgressWorkout.workout.category,
+                                    customLabel = inProgressWorkout.workout.customSplitLabel
+                                )
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Text(
                                     text = "IN PROGRESS",
@@ -643,7 +649,10 @@ private fun StartWorkoutLauncher(
                                             fontWeight = FontWeight.Bold
                                         )
                                         Spacer(modifier = Modifier.width(8.dp))
-                                        CategoryBadge(plan.category)
+                                        CategoryBadge(
+                                            category = plan.category,
+                                            customLabel = plan.customSplitLabel
+                                        )
                                     }
                                     Spacer(modifier = Modifier.height(4.dp))
                                     val preview = plan.exerciseIds.mapNotNull { exById[it]?.name }.joinToString(" • ")

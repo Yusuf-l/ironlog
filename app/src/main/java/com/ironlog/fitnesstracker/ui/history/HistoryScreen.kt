@@ -169,7 +169,10 @@ fun HistoryScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                CategoryBadge(workout.workout.category)
+                                CategoryBadge(
+                                    category = workout.workout.category,
+                                    customLabel = workout.workout.customSplitLabel
+                                )
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Text(
                                     text = DateFormatters.formatEpochDayWithWeekday(workout.workout.dateEpochDay),

@@ -37,6 +37,7 @@ import com.ironlog.fitnesstracker.ui.theme.GoldPr
 import com.ironlog.fitnesstracker.ui.theme.SurfaceBorder
 import com.ironlog.fitnesstracker.ui.theme.SurfaceCard
 import com.ironlog.fitnesstracker.ui.theme.TextSecondary
+import com.ironlog.fitnesstracker.ui.theme.VioletDropSet
 import com.ironlog.fitnesstracker.ui.theme.accentColor
 import java.time.Instant
 import java.time.LocalDate
@@ -62,9 +63,13 @@ object DateFormatters {
 @Composable
 fun CategoryBadge(
     category: WorkoutCategory,
+    customLabel: String = "",
     modifier: Modifier = Modifier
 ) {
-    val accent = category.accentColor()
+    val trimmed = customLabel.trim()
+    val displayText = trimmed.ifEmpty { category.displayName }
+    val isCustom = trimmed.isNotEmpty() && !trimmed.equals(category.displayName, ignoreCase = true)
+    val accent = if (isCustom) VioletDropSet else category.accentColor()
     Surface(
         modifier = modifier,
         shape = RoundedCornerShape(8.dp),
@@ -72,7 +77,7 @@ fun CategoryBadge(
         border = BorderStroke(1.dp, accent.copy(alpha = 0.45f))
     ) {
         Text(
-            text = category.displayName,
+            text = displayText,
             color = accent,
             style = MaterialTheme.typography.labelMedium,
             fontWeight = FontWeight.SemiBold,

@@ -20,6 +20,7 @@ data class WorkoutEntity(
     val startedAtMillis: Long,
     val finishedAtMillis: Long? = null,
     val category: WorkoutCategory,
+    val customSplitLabel: String = "",
     val status: WorkoutStatus = WorkoutStatus.IN_PROGRESS,
     val notes: String = "",
     val createdAt: Long = System.currentTimeMillis(),

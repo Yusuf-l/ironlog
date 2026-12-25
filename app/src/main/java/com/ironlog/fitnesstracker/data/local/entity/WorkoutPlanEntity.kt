@@ -11,6 +11,7 @@ data class WorkoutPlanEntity(
     val id: Long = 0L,
     val name: String,
     val category: WorkoutCategory,
+    val customSplitLabel: String = "",
     val exerciseIds: List<Long> = emptyList(),
     val notes: String = "",
     val createdAt: Long = System.currentTimeMillis(),

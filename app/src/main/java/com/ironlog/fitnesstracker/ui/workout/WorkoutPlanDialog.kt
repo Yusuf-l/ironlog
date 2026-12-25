@@ -50,6 +50,30 @@ import com.ironlog.fitnesstracker.ui.theme.SurfaceCard
 import com.ironlog.fitnesstracker.ui.theme.SurfaceElevated
 import com.ironlog.fitnesstracker.ui.theme.TextSecondary
 
+private val CUSTOM_SPLIT_PRESETS: List<Pair<String, WorkoutCategory>> = listOf(
+    "Push" to WorkoutCategory.PUSH,
+    "Pull" to WorkoutCategory.PULL,
+    "Leg & Abs" to WorkoutCategory.LEG_ABS,
+    "Chest" to WorkoutCategory.PUSH,
+    "Back" to WorkoutCategory.PULL,
+    "Shoulders" to WorkoutCategory.PUSH,
+    "Arms" to WorkoutCategory.PULL,
+    "Upper" to WorkoutCategory.PUSH,
+    "Lower" to WorkoutCategory.LEG_ABS,
+    "Full Body" to WorkoutCategory.PUSH
+)
+
+private fun inferSplitCategory(label: String, fallback: WorkoutCategory): WorkoutCategory {
+    val l = label.trim().lowercase()
+    if (l.isEmpty()) return fallback
+    return when {
+        listOf("pull", "back", "sırt", "sirt", "bicep").any { l.contains(it) } -> WorkoutCategory.PULL
+        listOf("leg", "bacak", "abs", "karın", "karin", "lower").any { l.contains(it) } -> WorkoutCategory.LEG_ABS
+        listOf("push", "chest", "göğüs", "gogus", "shoulder", "omuz", "tricep").any { l.contains(it) } -> WorkoutCategory.PUSH
+        else -> fallback
+    }
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun WorkoutPlanEditorDialog(
@@ -60,6 +84,13 @@ fun WorkoutPlanEditorDialog(
 ) {
     var name by remember(existingPlan) { mutableStateOf(existingPlan?.name.orEmpty()) }
     var category by remember(existingPlan) { mutableStateOf(existingPlan?.category ?: WorkoutCategory.PUSH) }
+    var splitLabel by remember(existingPlan) {
+        mutableStateOf(
+            existingPlan?.customSplitLabel?.takeIf { it.isNotBlank() }
+                ?: existingPlan?.category?.displayName
+                ?: WorkoutCategory.PUSH.displayName
+        )
+    }
     var selectedIds by remember(existingPlan) { mutableStateOf(existingPlan?.exerciseIds.orEmpty()) }
     var notes by remember(existingPlan) { mutableStateOf(existingPlan?.notes.orEmpty()) }
     var query by remember { mutableStateOf("") }
@@ -102,13 +133,27 @@ fun WorkoutPlanEditorDialog(
                 }
 
                 item {
-                    Text("Split Category", style = MaterialTheme.typography.labelMedium, color = TextSecondary)
+                    OutlinedTextField(
+                        value = splitLabel,
+                        onValueChange = { value ->
+                            splitLabel = value
+                            category = inferSplitCategory(value, category)
+                        },
+                        label = { Text("Split / Category (custom or preset)") },
+                        placeholder = { Text("e.g. Shoulders, Back, Chest, Upper A, Omuz...") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        WorkoutCategory.entries.forEach { cat ->
+                        CUSTOM_SPLIT_PRESETS.forEach { (presetLabel, presetCat) ->
                             FilterChip(
-                                selected = category == cat,
-                                onClick = { category = cat },
-                                label = { Text(cat.displayName) }
+                                selected = splitLabel.trim().equals(presetLabel, ignoreCase = true),
+                                onClick = {
+                                    splitLabel = presetLabel
+                                    category = presetCat
+                                },
+                                label = { Text(presetLabel) }
                             )
                         }
                     }
@@ -255,11 +300,14 @@ fun WorkoutPlanEditorDialog(
         confirmButton = {
             Button(
                 onClick = {
-                    val base = existingPlan ?: WorkoutPlanEntity(name = name.trim(), category = category)
+                    val cleanedSplit = splitLabel.trim().ifEmpty { category.displayName }
+                    val resolvedCat = inferSplitCategory(cleanedSplit, category)
+                    val base = existingPlan ?: WorkoutPlanEntity(name = name.trim(), category = resolvedCat)
                     onSave(
                         base.copy(
                             name = name.trim(),
-                            category = category,
+                            category = resolvedCat,
+                            customSplitLabel = cleanedSplit,
                             exerciseIds = selectedIds,
                             notes = notes.trim()
                         )

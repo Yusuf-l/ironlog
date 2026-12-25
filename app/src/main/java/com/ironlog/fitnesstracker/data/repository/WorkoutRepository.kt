@@ -78,6 +78,7 @@ class WorkoutRepository @Inject constructor(
                     dateEpochDay = dateEpochDay,
                     startedAtMillis = now,
                     category = plan.category,
+                    customSplitLabel = plan.customSplitLabel,
                     status = WorkoutStatus.IN_PROGRESS,
                     notes = "Plan: ${plan.name}",
                     createdAt = now,

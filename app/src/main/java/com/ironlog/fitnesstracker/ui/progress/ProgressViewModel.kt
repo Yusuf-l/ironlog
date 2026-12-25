@@ -8,6 +8,7 @@ import com.ironlog.fitnesstracker.data.local.entity.TimeRangeFilter
 import com.ironlog.fitnesstracker.data.repository.AnalyticsRepository
 import com.ironlog.fitnesstracker.data.repository.ExerciseRepository
 import com.ironlog.fitnesstracker.data.repository.WorkoutRepository
+import com.ironlog.fitnesstracker.domain.engine.AnatomyPeriodMode
 import com.ironlog.fitnesstracker.domain.engine.WeeklyAnatomySummary
 import com.ironlog.fitnesstracker.domain.engine.WeeklyMuscleHeatmapEngine
 import com.ironlog.fitnesstracker.domain.model.ExerciseProgressStats
@@ -33,6 +34,7 @@ enum class ProgressTab(val label: String) {
 data class ProgressUiState(
     val selectedTab: ProgressTab = ProgressTab.ANATOMY,
     val selectedRange: TimeRangeFilter = TimeRangeFilter.ALL_TIME,
+    val anatomyPeriodMode: AnatomyPeriodMode = AnatomyPeriodMode.WEEK,
     val weekOffset: Int = 0,
     val weeklyAnatomy: WeeklyAnatomySummary = WeeklyMuscleHeatmapEngine.compute(emptyList()),
     val exercises: List<ExerciseEntity> = emptyList(),
@@ -52,6 +54,7 @@ class ProgressViewModel @Inject constructor(
 
     private val selectedTab = MutableStateFlow(ProgressTab.ANATOMY)
     private val selectedRange = MutableStateFlow(TimeRangeFilter.ALL_TIME)
+    private val anatomyPeriodMode = MutableStateFlow(AnatomyPeriodMode.WEEK)
     private val weekOffset = MutableStateFlow(0)
     private val manualSelectedExerciseId = MutableStateFlow<Long?>(null)
 
@@ -82,13 +85,16 @@ class ProgressViewModel @Inject constructor(
         analyticsRepository.observeWorkoutFrequency(range)
     }
 
-    private val anatomyFlow = weekOffset.flatMapLatest { offset ->
-        analyticsRepository.observeWeeklyAnatomy(offset)
+    private val anatomyFlow = combine(weekOffset, anatomyPeriodMode) { offset, mode ->
+        offset to mode
+    }.flatMapLatest { (offset, mode) ->
+        analyticsRepository.observeWeeklyAnatomy(offset, mode)
     }
 
     val uiState: StateFlow<ProgressUiState> = combine(
         selectedTab,
         selectedRange,
+        anatomyPeriodMode,
         weekOffset,
         anatomyFlow,
         exercisesFlow,
@@ -101,13 +107,14 @@ class ProgressViewModel @Inject constructor(
         ProgressUiState(
             selectedTab = arr[0] as ProgressTab,
             selectedRange = arr[1] as TimeRangeFilter,
-            weekOffset = arr[2] as Int,
-            weeklyAnatomy = arr[3] as WeeklyAnatomySummary,
-            exercises = arr[4] as List<ExerciseEntity>,
-            selectedExerciseId = arr[5] as Long?,
-            exerciseStats = arr[6] as ExerciseProgressStats?,
-            allPersonalRecords = arr[7] as List<PersonalRecordEntity>,
-            frequencyPoints = arr[8] as List<WorkoutFrequencyPoint>
+            anatomyPeriodMode = arr[2] as AnatomyPeriodMode,
+            weekOffset = arr[3] as Int,
+            weeklyAnatomy = arr[4] as WeeklyAnatomySummary,
+            exercises = arr[5] as List<ExerciseEntity>,
+            selectedExerciseId = arr[6] as Long?,
+            exerciseStats = arr[7] as ExerciseProgressStats?,
+            allPersonalRecords = arr[8] as List<PersonalRecordEntity>,
+            frequencyPoints = arr[9] as List<WorkoutFrequencyPoint>
         )
     }.stateIn(
         scope = viewModelScope,
@@ -125,6 +132,10 @@ class ProgressViewModel @Inject constructor(
 
     fun selectExercise(exerciseId: Long) {
         manualSelectedExerciseId.value = exerciseId
+    }
+
+    fun selectAnatomyPeriodMode(mode: AnatomyPeriodMode) {
+        anatomyPeriodMode.value = mode
     }
 
     fun stepWeek(delta: Int) {

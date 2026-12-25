@@ -9,49 +9,73 @@ import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.temporal.TemporalAdjusters
 
-enum class MuscleHeatLevel(val label: String) {
-    NONE("Not trained"),
-    MODERATE_YELLOW("1x Primary"),
-    HIGH_RED("2x+ Primary")
+enum class AnatomyPeriodMode(val label: String) {
+    WEEK("Week"),
+    DAYS_30("30D"),
+    UNTRAINED("Untrained")
+}
+
+/**
+ * 5-step scientific fractional weekly set volume scale (ACSM / hypertrophy guidelines):
+ * - Untouched: 0 effective sets
+ * - Light: 0.5 – 3.5 sets (activation / minimal stimulus)
+ * - Moderate: 4.0 – 7.5 sets (maintenance / moderate stimulus)
+ * - High: 8.0 – 11.5 sets (hypertrophy sweet spot)
+ * - Full Volume: 12.0+ sets (peak weekly hypertrophy volume)
+ *
+ * For the 30D rolling view, thresholds scale cleanly by 4x (e.g. 48+ sets = Full Volume).
+ */
+enum class MuscleHeatLevel(val label: String, val tierIndex: Int) {
+    UNTOUCHED("Untouched", 0),
+    LIGHT("Light", 1),
+    MODERATE("Moderate", 2),
+    HIGH("High Volume", 3),
+    FULL_VOLUME("Full Volume", 4)
 }
 
 data class MuscleContribution(
     val workoutDateEpochDay: Long,
     val exerciseName: String,
-    val isPrimary: Boolean
+    val workingSets: Int,
+    val isPrimary: Boolean,
+    val effectiveSetsAdded: Double
 )
 
 data class MuscleWeeklyStatus(
     val muscle: TargetMuscle,
-    val primaryHits: Int,
-    val secondaryHits: Int,
-    val primaryEquivalent: Double,
+    val directSets: Int,
+    val secondarySets: Int,
+    val effectiveSets: Double,
+    val sessionsTrained: Int,
+    val targetFullVolumeSets: Double,
     val heatLevel: MuscleHeatLevel,
     val contributions: List<MuscleContribution>
 )
 
 data class WeeklyAnatomySummary(
-    val weekStartEpochDay: Long,
-    val weekEndEpochDay: Long,
-    val workoutCountInWeek: Int,
+    val periodMode: AnatomyPeriodMode,
+    val rangeStartEpochDay: Long,
+    val rangeEndEpochDay: Long,
+    val workoutCountInRange: Int,
+    val targetFullVolumeSets: Double,
     val musclesByTarget: Map<TargetMuscle, MuscleWeeklyStatus>,
-    val redCount: Int,
-    val yellowCount: Int,
-    val uncoloredCount: Int
+    val highOrFullCount: Int,
+    val lightOrModerateCount: Int,
+    val untouchedCount: Int
 )
 
 /**
- * Computes weekly anatomical muscle activation heatmap using Yusuf's exact rules:
- * - Weekly cycle resets EVERY MONDAY (Monday 00:00 -> Sunday 23:59).
- * - Each completed exercise with at least 1 valid completed non-warmup set contributes:
- *     +1.0 primary-equivalent for each primary muscle targeted
- *     +0.5 primary-equivalent for each secondary muscle targeted (2 secondary exercises = 1 primary!)
- * - Heat color thresholds:
- *     >= 2.0 -> RED (2x+ primary)
- *     >= 1.0 && < 2.0 -> YELLOW (1x primary)
- *     < 1.0 -> UNCOLORED
+ * Anatomically accurate fractional working-set volume engine:
+ * - Week mode resets EVERY MONDAY (Monday 00:00 -> Sunday 23:59).
+ * - Each completed non-warmup working set credits:
+ *     +1.0 effective set to each Primary target muscle
+ *     +0.5 effective set to each Secondary (synergist) muscle
+ * - Warmup sets and exercises marked hasNoPerformanceRecord are excluded.
  */
 object WeeklyMuscleHeatmapEngine {
+
+    const val WEEKLY_FULL_VOLUME_SETS = 12.0
+    const val THIRTY_DAY_FULL_VOLUME_SETS = 48.0
 
     fun weekBoundsFor(referenceDate: LocalDate, weekOffset: Int = 0): Pair<LocalDate, LocalDate> {
         val monday = referenceDate
@@ -64,31 +88,44 @@ object WeeklyMuscleHeatmapEngine {
     fun compute(
         completedWorkouts: List<WorkoutWithExercises>,
         referenceDate: LocalDate = LocalDate.now(),
-        weekOffset: Int = 0
+        weekOffset: Int = 0,
+        periodMode: AnatomyPeriodMode = AnatomyPeriodMode.WEEK
     ): WeeklyAnatomySummary {
-        val (weekStart, weekEnd) = weekBoundsFor(referenceDate, weekOffset)
-        val startEpoch = weekStart.toEpochDay()
-        val endEpoch = weekEnd.toEpochDay()
+        val (rangeStart, rangeEnd, targetFullSets) = when (periodMode) {
+            AnatomyPeriodMode.WEEK, AnatomyPeriodMode.UNTRAINED -> {
+                val (mon, sun) = weekBoundsFor(referenceDate, weekOffset)
+                Triple(mon, sun, WEEKLY_FULL_VOLUME_SETS)
+            }
+            AnatomyPeriodMode.DAYS_30 -> {
+                val end = referenceDate
+                val start = referenceDate.minusDays(29)
+                Triple(start, end, THIRTY_DAY_FULL_VOLUME_SETS)
+            }
+        }
 
-        val weekWorkouts = completedWorkouts
+        val startEpoch = rangeStart.toEpochDay()
+        val endEpoch = rangeEnd.toEpochDay()
+
+        val rangeWorkouts = completedWorkouts
             .filter { w ->
                 w.workout.status == WorkoutStatus.COMPLETED &&
                     w.workout.dateEpochDay in startEpoch..endEpoch
             }
             .sortedBy { it.workout.dateEpochDay }
 
-        val primaryCounts = mutableMapOf<TargetMuscle, Int>()
-        val secondaryCounts = mutableMapOf<TargetMuscle, Int>()
-        val contributions = mutableMapOf<TargetMuscle, MutableList<MuscleContribution>>()
+        val directSetsMap = mutableMapOf<TargetMuscle, Int>()
+        val secondarySetsMap = mutableMapOf<TargetMuscle, Int>()
+        val sessionDatesMap = mutableMapOf<TargetMuscle, MutableSet<Long>>()
+        val contributionsMap = mutableMapOf<TargetMuscle, MutableList<MuscleContribution>>()
 
-        for (w in weekWorkouts) {
+        for (w in rangeWorkouts) {
             for (we in w.orderedExercises) {
                 if (we.workoutExercise.hasNoPerformanceRecord) continue
-                val hasValidSet = we.orderedSets.any { s ->
+                val workingSetsCount = we.orderedSets.count { s ->
                     s.set.isCompleted && s.set.setType != SetType.WARMUP &&
                         (s.set.reps != null || s.set.weightKg != null || s.stages.isNotEmpty())
                 }
-                if (!hasValidSet) continue
+                if (workingSetsCount <= 0) continue
 
                 val primaryList = we.workoutExercise.primaryMusclesSnapshot.ifEmpty {
                     ExerciseMuscleCatalog.defaultPrimaryFor(
@@ -107,69 +144,91 @@ object WeeklyMuscleHeatmapEngine {
                     .filterNot { it in primaryList }
 
                 for (m in primaryList) {
-                    primaryCounts[m] = (primaryCounts[m] ?: 0) + 1
-                    contributions.getOrPut(m) { mutableListOf() }.add(
+                    directSetsMap[m] = (directSetsMap[m] ?: 0) + workingSetsCount
+                    sessionDatesMap.getOrPut(m) { mutableSetOf() }.add(w.workout.dateEpochDay)
+                    contributionsMap.getOrPut(m) { mutableListOf() }.add(
                         MuscleContribution(
                             workoutDateEpochDay = w.workout.dateEpochDay,
                             exerciseName = we.workoutExercise.exerciseNameSnapshot,
-                            isPrimary = true
+                            workingSets = workingSetsCount,
+                            isPrimary = true,
+                            effectiveSetsAdded = workingSetsCount.toDouble()
                         )
                     )
                 }
                 for (m in secondaryList) {
-                    secondaryCounts[m] = (secondaryCounts[m] ?: 0) + 1
-                    contributions.getOrPut(m) { mutableListOf() }.add(
+                    secondarySetsMap[m] = (secondarySetsMap[m] ?: 0) + workingSetsCount
+                    sessionDatesMap.getOrPut(m) { mutableSetOf() }.add(w.workout.dateEpochDay)
+                    contributionsMap.getOrPut(m) { mutableListOf() }.add(
                         MuscleContribution(
                             workoutDateEpochDay = w.workout.dateEpochDay,
                             exerciseName = we.workoutExercise.exerciseNameSnapshot,
-                            isPrimary = false
+                            workingSets = workingSetsCount,
+                            isPrimary = false,
+                            effectiveSetsAdded = workingSetsCount * 0.5
                         )
                     )
                 }
             }
         }
 
+        val scale = targetFullSets / WEEKLY_FULL_VOLUME_SETS // 1.0 for Week, 4.0 for 30D
         val statusMap = LinkedHashMap<TargetMuscle, MuscleWeeklyStatus>()
-        var redCount = 0
-        var yellowCount = 0
-        var uncoloredCount = 0
+        var highOrFull = 0
+        var lightOrModerate = 0
+        var untouched = 0
 
         for (muscle in TargetMuscle.entries) {
-            val p = primaryCounts[muscle] ?: 0
-            val s = secondaryCounts[muscle] ?: 0
-            val eq = p + (s * 0.5)
+            val direct = directSetsMap[muscle] ?: 0
+            val secondary = secondarySetsMap[muscle] ?: 0
+            val effective = direct + (secondary * 0.5)
+            val normalizedWeeklyEq = effective / scale
+
             val level = when {
-                eq >= 2.0 - 1e-9 -> {
-                    redCount++
-                    MuscleHeatLevel.HIGH_RED
+                effective <= 0.0 -> {
+                    untouched++
+                    MuscleHeatLevel.UNTOUCHED
                 }
-                eq >= 1.0 - 1e-9 -> {
-                    yellowCount++
-                    MuscleHeatLevel.MODERATE_YELLOW
+                normalizedWeeklyEq >= 12.0 - 1e-9 -> {
+                    highOrFull++
+                    MuscleHeatLevel.FULL_VOLUME
+                }
+                normalizedWeeklyEq >= 8.0 - 1e-9 -> {
+                    highOrFull++
+                    MuscleHeatLevel.HIGH
+                }
+                normalizedWeeklyEq >= 4.0 - 1e-9 -> {
+                    lightOrModerate++
+                    MuscleHeatLevel.MODERATE
                 }
                 else -> {
-                    uncoloredCount++
-                    MuscleHeatLevel.NONE
+                    lightOrModerate++
+                    MuscleHeatLevel.LIGHT
                 }
             }
+
             statusMap[muscle] = MuscleWeeklyStatus(
                 muscle = muscle,
-                primaryHits = p,
-                secondaryHits = s,
-                primaryEquivalent = eq,
+                directSets = direct,
+                secondarySets = secondary,
+                effectiveSets = effective,
+                sessionsTrained = sessionDatesMap[muscle]?.size ?: 0,
+                targetFullVolumeSets = targetFullSets,
                 heatLevel = level,
-                contributions = contributions[muscle].orEmpty()
+                contributions = contributionsMap[muscle].orEmpty()
             )
         }
 
         return WeeklyAnatomySummary(
-            weekStartEpochDay = startEpoch,
-            weekEndEpochDay = endEpoch,
-            workoutCountInWeek = weekWorkouts.size,
+            periodMode = periodMode,
+            rangeStartEpochDay = startEpoch,
+            rangeEndEpochDay = endEpoch,
+            workoutCountInRange = rangeWorkouts.size,
+            targetFullVolumeSets = targetFullSets,
             musclesByTarget = statusMap,
-            redCount = redCount,
-            yellowCount = yellowCount,
-            uncoloredCount = uncoloredCount
+            highOrFullCount = highOrFull,
+            lightOrModerateCount = lightOrModerate,
+            untouchedCount = untouched
         )
     }
 }

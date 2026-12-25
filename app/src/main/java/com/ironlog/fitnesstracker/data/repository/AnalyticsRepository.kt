@@ -14,6 +14,7 @@ import com.ironlog.fitnesstracker.data.local.entity.WorkoutStatus
 import com.ironlog.fitnesstracker.data.local.relation.WorkoutExerciseWithSets
 import com.ironlog.fitnesstracker.data.local.relation.WorkoutWithExercises
 import com.ironlog.fitnesstracker.domain.engine.OneRmCalculator
+import com.ironlog.fitnesstracker.domain.engine.AnatomyPeriodMode
 import com.ironlog.fitnesstracker.domain.engine.PreviousPerformanceComparator
 import com.ironlog.fitnesstracker.domain.engine.VolumeCalculator
 import com.ironlog.fitnesstracker.domain.engine.WeeklyAnatomySummary
@@ -116,12 +117,16 @@ class AnalyticsRepository @Inject constructor(
         }
     }
 
-    fun observeWeeklyAnatomy(weekOffset: Int): Flow<WeeklyAnatomySummary> {
+    fun observeWeeklyAnatomy(
+        weekOffset: Int,
+        periodMode: AnatomyPeriodMode = AnatomyPeriodMode.WEEK
+    ): Flow<WeeklyAnatomySummary> {
         return workoutDao.observeWorkoutsByStatus(WorkoutStatus.COMPLETED).map { completed ->
             WeeklyMuscleHeatmapEngine.compute(
                 completedWorkouts = completed,
                 referenceDate = LocalDate.now(),
-                weekOffset = weekOffset
+                weekOffset = weekOffset,
+                periodMode = periodMode
             )
         }
     }

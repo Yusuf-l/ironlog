@@ -280,13 +280,13 @@ fun HomeScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = "${weeklyAnatomy.redCount} Red (2+)",
+                                text = "${weeklyAnatomy.highOrFullCount} High/Full",
                                 style = MaterialTheme.typography.titleSmall,
                                 color = HeatRedColor,
                                 fontWeight = FontWeight.Bold
                             )
                             Text(
-                                text = "${weeklyAnatomy.yellowCount} Yellow (1x)",
+                                text = "${weeklyAnatomy.lightOrModerateCount} Active",
                                 style = MaterialTheme.typography.titleSmall,
                                 color = HeatYellowColor,
                                 fontWeight = FontWeight.Bold

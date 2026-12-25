@@ -131,7 +131,9 @@ fun ProgressScreen(viewModel: ProgressViewModel) {
                 item {
                     WeeklyBodyAnatomySection(
                         summary = state.weeklyAnatomy,
+                        periodMode = state.anatomyPeriodMode,
                         weekOffset = state.weekOffset,
+                        onSelectPeriodMode = { viewModel.selectAnatomyPeriodMode(it) },
                         onPrevWeek = { viewModel.stepWeek(-1) },
                         onNextWeek = { viewModel.stepWeek(1) }
                     )

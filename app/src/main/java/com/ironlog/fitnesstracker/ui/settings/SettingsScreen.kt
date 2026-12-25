@@ -4,8 +4,12 @@ import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.shape.CircleShape
+import com.ironlog.fitnesstracker.ui.theme.AppThemePreset
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -439,24 +443,71 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
                         }
                     }
 
-                    HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp), color = SurfaceBorder)
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text("Pure Black AMOLED Background", style = MaterialTheme.typography.titleSmall)
-                            Text(
-                                "Use #000000 pitch-black canvas",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = TextSecondary
-                            )
+                    HorizontalDivider(modifier = Modifier.padding(vertical = 10.dp), color = SurfaceBorder)
+                    Text(
+                        text = "App Theme",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = "Choose a color palette for the entire app",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = TextSecondary
+                    )
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        AppThemePreset.entries.forEach { preset ->
+                            val selected = state.appTheme == preset
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = if (selected) CyanPrimary.copy(alpha = 0.14f) else SurfaceElevated,
+                                border = BorderStroke(
+                                    width = if (selected) 1.5.dp else 1.dp,
+                                    color = if (selected) CyanPrimary else SurfaceBorder
+                                ),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { viewModel.setAppTheme(preset) }
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                ) {
+                                    Surface(
+                                        shape = RoundedCornerShape(8.dp),
+                                        color = preset.previewBg,
+                                        border = BorderStroke(1.dp, SurfaceBorder),
+                                        modifier = Modifier.size(32.dp)
+                                    ) {
+                                        Box(contentAlignment = Alignment.Center) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(14.dp)
+                                                    .background(preset.previewAccent, CircleShape)
+                                            )
+                                        }
+                                    }
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = preset.displayName,
+                                            style = MaterialTheme.typography.titleSmall,
+                                            fontWeight = FontWeight.SemiBold
+                                        )
+                                        Text(
+                                            text = preset.description,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = TextSecondary
+                                        )
+                                    }
+                                    RadioButton(
+                                        selected = selected,
+                                        onClick = { viewModel.setAppTheme(preset) }
+                                    )
+                                }
+                            }
                         }
-                        Switch(
-                            checked = state.settings.useAmoledBlack,
-                            onCheckedChange = { viewModel.setAmoledBlack(it) }
-                        )
                     }
                 }
             }

@@ -8,6 +8,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -30,10 +31,23 @@ class MainActivity : ComponentActivity() {
             navigationBarStyle = SystemBarStyle.dark(Color.parseColor("#FF131A26"))
         )
         setContent {
-            val settings by settingsRepository.observeSettings().collectAsStateWithLifecycle(
-                initialValue = com.ironlog.fitnesstracker.data.local.entity.UserSettingsEntity()
-            )
-            IronLogTheme(useAmoledBlack = settings.useAmoledBlack) {
+            val appTheme by settingsRepository.observeAppTheme().collectAsStateWithLifecycle()
+
+            LaunchedEffect(appTheme) {
+                if (appTheme.isLight) {
+                    enableEdgeToEdge(
+                        statusBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),
+                        navigationBarStyle = SystemBarStyle.light(Color.WHITE, Color.WHITE)
+                    )
+                } else {
+                    enableEdgeToEdge(
+                        statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
+                        navigationBarStyle = SystemBarStyle.dark(Color.parseColor("#FF131A26"))
+                    )
+                }
+            }
+
+            IronLogTheme(themePreset = appTheme) {
                 Surface(modifier = Modifier.fillMaxSize()) {
                     IronLogRootApp()
                 }

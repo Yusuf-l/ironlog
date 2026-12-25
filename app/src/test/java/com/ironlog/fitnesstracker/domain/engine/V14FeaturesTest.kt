@@ -33,7 +33,7 @@ class V14FeaturesTest {
     }
 
     @Test
-    fun unilateralLoadTypeFormatsPerSideAndRespectsVolumeMode() {
+    fun unilateralLoadTypeFormatsPerSideAndAlwaysDoublesTotalVolume() {
         val set = SetWithStages(
             set = ExerciseSetEntity(
                 id = 1,
@@ -47,14 +47,26 @@ class V14FeaturesTest {
             stages = emptyList()
         )
         assertEquals("25 kg/side × 12", VolumeCalculator.formatSetSummary(set, ExerciseLoadType.UNILATERAL))
+        // Unilateral L/R ALWAYS doubles volume (Left + Right = 25 * 12 * 2 = 600 kg)
         assertEquals(
-            300.0,
+            600.0,
             VolumeCalculator.calculateSetVolume(set, ExerciseLoadType.UNILATERAL, DumbbellVolumeMode.SINGLE_AS_ENTERED).weightedVolumeKg!!,
             0.001
         )
         assertEquals(
             600.0,
             VolumeCalculator.calculateSetVolume(set, ExerciseLoadType.UNILATERAL, DumbbellVolumeMode.DOUBLE_PER_DUMBBELL).weightedVolumeKg!!,
+            0.001
+        )
+        // Dumbbell Single remains strictly controlled by DumbbellVolumeMode
+        assertEquals(
+            300.0,
+            VolumeCalculator.calculateSetVolume(set, ExerciseLoadType.DUMBBELL_SINGLE, DumbbellVolumeMode.SINGLE_AS_ENTERED).weightedVolumeKg!!,
+            0.001
+        )
+        assertEquals(
+            600.0,
+            VolumeCalculator.calculateSetVolume(set, ExerciseLoadType.DUMBBELL_SINGLE, DumbbellVolumeMode.DOUBLE_PER_DUMBBELL).weightedVolumeKg!!,
             0.001
         )
     }

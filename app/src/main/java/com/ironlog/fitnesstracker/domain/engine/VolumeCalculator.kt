@@ -21,8 +21,10 @@ object VolumeCalculator {
         loadType: ExerciseLoadType,
         mode: DumbbellVolumeMode
     ): Double = when {
-        (loadType == ExerciseLoadType.DUMBBELL_SINGLE || loadType == ExerciseLoadType.UNILATERAL) &&
-            mode == DumbbellVolumeMode.DOUBLE_PER_DUMBBELL -> 2.0
+        // Single-arm / Unilateral (L/R) always counts Left + Right side = 2x total exercise volume
+        loadType == ExerciseLoadType.UNILATERAL -> 2.0
+        // Dumbbell exercises strictly keep their own Single vs Double setting unchanged
+        loadType == ExerciseLoadType.DUMBBELL_SINGLE && mode == DumbbellVolumeMode.DOUBLE_PER_DUMBBELL -> 2.0
         else -> 1.0
     }
 

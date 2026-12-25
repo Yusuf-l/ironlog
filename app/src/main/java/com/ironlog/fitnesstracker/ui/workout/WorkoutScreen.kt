@@ -366,6 +366,7 @@ fun WorkoutScreen(
                             workoutExercise = we,
                             comparison = state.comparisonsByWeId[we.workoutExercise.id],
                             weightIncrementKg = state.settings.weightIncrementKg,
+                            dumbbellVolumeMode = state.settings.dumbbellVolumeMode,
                             canMoveUp = idx > 0,
                             canMoveDown = idx < exercises.lastIndex,
                             onAddQuickSet = { viewModel.addQuickSet(we.workoutExercise.id, asDropSet = false) },

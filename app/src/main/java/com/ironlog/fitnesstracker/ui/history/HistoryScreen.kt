@@ -234,7 +234,7 @@ private fun WorkoutDetailDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         title = {
-            Column {
+            Column(modifier = Modifier.fillMaxWidth()) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     CategoryBadge(workout.workout.category)
                     Spacer(modifier = Modifier.width(8.dp))
@@ -249,6 +249,31 @@ private fun WorkoutDetailDialog(
                     style = MaterialTheme.typography.bodySmall,
                     color = CyanPrimary
                 )
+                Spacer(modifier = Modifier.height(10.dp))
+                // Edit & Delete buttons pinned at the TOP for instant access
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Button(
+                        onClick = onEdit,
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(10.dp)
+                    ) {
+                        Icon(Icons.Default.Edit, contentDescription = null)
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("Edit")
+                    }
+                    OutlinedButton(
+                        onClick = onDelete,
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(10.dp)
+                    ) {
+                        Icon(Icons.Default.Delete, contentDescription = null, tint = CoralNegative)
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("Delete", color = CoralNegative)
+                    }
+                }
             }
         },
         text = {
@@ -314,31 +339,6 @@ private fun WorkoutDetailDialog(
                                     )
                                 }
                             }
-                        }
-                    }
-                }
-                item {
-                    HorizontalDivider()
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        OutlinedButton(
-                            onClick = onDelete,
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Icon(Icons.Default.Delete, contentDescription = null, tint = CoralNegative)
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text("Delete", color = CoralNegative)
-                        }
-                        Button(
-                            onClick = onEdit,
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Icon(Icons.Default.Edit, contentDescription = null)
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text("Edit")
                         }
                     }
                 }

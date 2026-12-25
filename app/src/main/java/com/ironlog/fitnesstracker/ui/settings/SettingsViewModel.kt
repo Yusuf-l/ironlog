@@ -28,6 +28,7 @@ import com.ironlog.fitnesstracker.data.update.ApkDownloadState
 import com.ironlog.fitnesstracker.data.update.AppReleaseInfo
 import com.ironlog.fitnesstracker.data.update.GitHubUpdateManager
 import com.ironlog.fitnesstracker.data.update.UpdateCheckResult
+import com.ironlog.fitnesstracker.ui.theme.AppThemePreset
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -66,6 +67,7 @@ data class AppUpdateUiState(
 
 data class SettingsUiState(
     val settings: UserSettingsEntity = UserSettingsEntity(),
+    val appTheme: AppThemePreset = AppThemePreset.MIDNIGHT,
     val exercises: List<ExerciseEntity> = emptyList(),
     val exportPreset: ExportRangePreset = ExportRangePreset.ALL_TIME,
     val pdfPeriod: PdfReportPeriod = PdfReportPeriod.MONTHLY,
@@ -95,28 +97,44 @@ class SettingsViewModel @Inject constructor(
 
     private var downloadJob: Job? = null
 
+    private val auxSettingsFlow = combine(
+        settingsRepository.observeAppTheme(),
+        exportPreset,
+        pdfPeriod,
+        isBusy
+    ) { theme, preset, pdf, busy ->
+        AuxSettings(theme, preset, pdf, busy)
+    }
+
+    private data class AuxSettings(
+        val theme: AppThemePreset,
+        val preset: ExportRangePreset,
+        val pdf: PdfReportPeriod,
+        val busy: Boolean
+    )
+
     val uiState: StateFlow<SettingsUiState> = combine(
         settingsRepository.observeSettings(),
         exerciseRepository.observeActiveExercises(),
-        exportPreset,
-        pdfPeriod,
-        isBusy,
+        auxSettingsFlow,
         pendingRestore,
         shareArtifact,
         snackbarMessage,
         appUpdateState
     ) { arr ->
+        val aux = arr[2] as AuxSettings
         @Suppress("UNCHECKED_CAST")
         SettingsUiState(
             settings = arr[0] as UserSettingsEntity,
+            appTheme = aux.theme,
             exercises = arr[1] as List<ExerciseEntity>,
-            exportPreset = arr[2] as ExportRangePreset,
-            pdfPeriod = arr[3] as PdfReportPeriod,
-            isBusy = arr[4] as Boolean,
-            pendingRestore = arr[5] as PendingRestore?,
-            shareArtifact = arr[6] as ExportedFileArtifact?,
-            snackbarMessage = arr[7] as String?,
-            appUpdate = arr[8] as AppUpdateUiState
+            exportPreset = aux.preset,
+            pdfPeriod = aux.pdf,
+            isBusy = aux.busy,
+            pendingRestore = arr[3] as PendingRestore?,
+            shareArtifact = arr[4] as ExportedFileArtifact?,
+            snackbarMessage = arr[5] as String?,
+            appUpdate = arr[6] as AppUpdateUiState
         )
     }.stateIn(
         scope = viewModelScope,
@@ -258,6 +276,12 @@ class SettingsViewModel @Inject constructor(
     fun setAmoledBlack(enabled: Boolean) {
         viewModelScope.launch {
             settingsRepository.updateAmoledBlack(enabled)
+        }
+    }
+
+    fun setAppTheme(preset: AppThemePreset) {
+        viewModelScope.launch {
+            settingsRepository.updateAppTheme(preset)
         }
     }
 

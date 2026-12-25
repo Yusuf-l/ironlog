@@ -57,6 +57,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.ironlog.fitnesstracker.data.local.entity.DumbbellVolumeMode
 import com.ironlog.fitnesstracker.data.local.entity.EquipmentType
 import com.ironlog.fitnesstracker.data.local.entity.ExerciseLoadType
 import com.ironlog.fitnesstracker.data.local.entity.SetType
@@ -92,6 +93,7 @@ fun ExerciseLogCard(
     workoutExercise: WorkoutExerciseWithSets,
     comparison: ExerciseComparison?,
     weightIncrementKg: Double,
+    dumbbellVolumeMode: DumbbellVolumeMode = DumbbellVolumeMode.SINGLE_AS_ENTERED,
     canMoveUp: Boolean,
     canMoveDown: Boolean,
     onAddQuickSet: () -> Unit,
@@ -207,10 +209,12 @@ fun ExerciseLogCard(
                         fontWeight = FontWeight.Bold,
                         color = TextPrimary
                     )
+                    val exerciseVol = VolumeCalculator.calculateExerciseVolume(workoutExercise, dumbbellVolumeMode)
                     Text(
                         text = buildString {
                             append("${we.muscleGroupSnapshot.displayName} • ${we.equipmentSnapshot.displayName}")
-                            if (loadType == ExerciseLoadType.UNILATERAL) append(" • Single Arm (L/R)")
+                            if (loadType == ExerciseLoadType.UNILATERAL) append(" • 1-Arm (L/R · ×2)")
+                            if (exerciseVol != null) append(" • ${VolumeCalculator.formatWeight(exerciseVol)} kg")
                         },
                         style = MaterialTheme.typography.bodySmall,
                         color = TextSecondary

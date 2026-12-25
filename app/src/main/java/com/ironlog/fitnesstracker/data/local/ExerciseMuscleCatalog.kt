@@ -130,6 +130,22 @@ object ExerciseMuscleCatalog {
             category = WorkoutCategory.PULL,
             loadType = ExerciseLoadType.DUMBBELL_SINGLE
         ),
+        BuiltInExerciseSpec(
+            name = "Biceps Curl Machine",
+            muscleGroup = MuscleGroup.BICEPS,
+            primaryMuscles = listOf(BICEPS),
+            secondaryMuscles = listOf(BRACHIALIS, FOREARMS),
+            equipment = EquipmentType.MACHINE,
+            category = WorkoutCategory.PULL
+        ),
+        BuiltInExerciseSpec(
+            name = "Cable Biceps Curl",
+            muscleGroup = MuscleGroup.BICEPS,
+            primaryMuscles = listOf(BICEPS),
+            secondaryMuscles = listOf(BRACHIALIS, FOREARMS),
+            equipment = EquipmentType.CABLE,
+            category = WorkoutCategory.PULL
+        ),
 
         // ==================== PUSH ====================
         BuiltInExerciseSpec(

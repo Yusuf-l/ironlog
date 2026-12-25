@@ -5,6 +5,7 @@ import com.ironlog.fitnesstracker.data.local.AppDatabase
 import com.ironlog.fitnesstracker.data.local.dao.PersonalRecordDao
 import com.ironlog.fitnesstracker.data.local.dao.UserSettingsDao
 import com.ironlog.fitnesstracker.data.local.dao.WorkoutDao
+import com.ironlog.fitnesstracker.data.local.dao.WorkoutPlanDao
 import com.ironlog.fitnesstracker.data.local.entity.DropSetStageEntity
 import com.ironlog.fitnesstracker.data.local.entity.DumbbellVolumeMode
 import com.ironlog.fitnesstracker.data.local.entity.ExerciseEntity
@@ -15,6 +16,7 @@ import com.ironlog.fitnesstracker.data.local.entity.SetType
 import com.ironlog.fitnesstracker.data.local.entity.WorkoutCategory
 import com.ironlog.fitnesstracker.data.local.entity.WorkoutEntity
 import com.ironlog.fitnesstracker.data.local.entity.WorkoutExerciseEntity
+import com.ironlog.fitnesstracker.data.local.entity.WorkoutPlanEntity
 import com.ironlog.fitnesstracker.data.local.entity.WorkoutStatus
 import com.ironlog.fitnesstracker.data.local.relation.SetWithStages
 import com.ironlog.fitnesstracker.data.local.relation.WorkoutExerciseWithSets
@@ -42,9 +44,83 @@ data class DropStageDraft(
 class WorkoutRepository @Inject constructor(
     private val database: AppDatabase,
     private val workoutDao: WorkoutDao,
+    private val workoutPlanDao: WorkoutPlanDao,
     private val personalRecordDao: PersonalRecordDao,
     private val userSettingsDao: UserSettingsDao
 ) {
+    fun observeWorkoutPlans(): Flow<List<WorkoutPlanEntity>> =
+        workoutPlanDao.observeAllPlans()
+
+    suspend fun saveWorkoutPlan(plan: WorkoutPlanEntity): Long {
+        val now = System.currentTimeMillis()
+        return if (plan.id == 0L) {
+            workoutPlanDao.insert(plan.copy(createdAt = now, updatedAt = now))
+        } else {
+            workoutPlanDao.update(plan.copy(updatedAt = now))
+            plan.id
+        }
+    }
+
+    suspend fun deleteWorkoutPlan(planId: Long) {
+        workoutPlanDao.deleteById(planId)
+    }
+
+    suspend fun startWorkoutFromPlan(
+        plan: WorkoutPlanEntity,
+        allExercises: List<ExerciseEntity>,
+        dateEpochDay: Long = LocalDate.now().toEpochDay()
+    ): Long {
+        val now = System.currentTimeMillis()
+        val exById = allExercises.associateBy { it.id }
+        return database.withTransaction {
+            val workoutId = workoutDao.insertWorkout(
+                WorkoutEntity(
+                    dateEpochDay = dateEpochDay,
+                    startedAtMillis = now,
+                    category = plan.category,
+                    status = WorkoutStatus.IN_PROGRESS,
+                    notes = "Plan: ${plan.name}",
+                    createdAt = now,
+                    updatedAt = now
+                )
+            )
+            plan.exerciseIds.mapNotNull { exById[it] }.forEachIndexed { idx, ex ->
+                val weId = workoutDao.insertWorkoutExercise(
+                    WorkoutExerciseEntity(
+                        workoutId = workoutId,
+                        exerciseId = ex.id,
+                        exerciseNameSnapshot = ex.name,
+                        muscleGroupSnapshot = ex.muscleGroup,
+                        equipmentSnapshot = ex.equipment,
+                        loadTypeSnapshot = ex.loadType,
+                        orderIndex = idx,
+                        primaryMusclesSnapshot = ex.effectivePrimaryMuscles,
+                        secondaryMusclesSnapshot = ex.secondaryMuscles
+                    )
+                )
+                val prev = findPreviousExerciseRecordInternal(
+                    exerciseId = ex.id,
+                    normalizedName = ex.normalizedName,
+                    excludeWorkoutId = workoutId
+                )
+                val suggestedFirst = prev?.exerciseWithSets?.orderedSets?.firstOrNull()
+                if (suggestedFirst != null) {
+                    insertCopiedSet(weId, setNumber = 1, source = suggestedFirst)
+                } else {
+                    workoutDao.insertSet(
+                        ExerciseSetEntity(
+                            workoutExerciseId = weId,
+                            setNumber = 1,
+                            setType = if (ex.loadType == ExerciseLoadType.BODYWEIGHT) SetType.BODYWEIGHT else SetType.NORMAL,
+                            weightKg = if (ex.loadType == ExerciseLoadType.BODYWEIGHT) null else 0.0,
+                            reps = 10
+                        )
+                    )
+                }
+            }
+            workoutId
+        }
+    }
     fun observeAllWorkouts(): Flow<List<WorkoutWithExercises>> =
         workoutDao.observeAllWorkoutsWithDetails()
 

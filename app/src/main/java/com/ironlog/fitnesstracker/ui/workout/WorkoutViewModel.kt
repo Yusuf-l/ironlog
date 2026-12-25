@@ -12,6 +12,7 @@ import com.ironlog.fitnesstracker.data.local.entity.SetType
 import com.ironlog.fitnesstracker.data.local.entity.TargetMuscle
 import com.ironlog.fitnesstracker.data.local.entity.UserSettingsEntity
 import com.ironlog.fitnesstracker.data.local.entity.WorkoutCategory
+import com.ironlog.fitnesstracker.data.local.entity.WorkoutPlanEntity
 import com.ironlog.fitnesstracker.data.local.entity.WorkoutStatus
 import com.ironlog.fitnesstracker.data.local.relation.WorkoutWithExercises
 import com.ironlog.fitnesstracker.data.repository.CreateExerciseResult
@@ -39,9 +40,11 @@ import javax.inject.Inject
 data class WorkoutUiState(
     val editingWorkoutId: Long? = null,
     val workout: WorkoutWithExercises? = null,
+    val showLauncher: Boolean = false,
     val isHistoricalEdit: Boolean = false,
     val cycleStatus: CycleStatus = WorkoutCycleResolver.resolve(emptyList()),
     val exercises: List<ExerciseEntity> = emptyList(),
+    val workoutPlans: List<WorkoutPlanEntity> = emptyList(),
     val settings: UserSettingsEntity = UserSettingsEntity(),
     val comparisonsByWeId: Map<Long, ExerciseComparison> = emptyMap(),
     val totalWorkoutVolumeKg: Double = 0.0,
@@ -59,6 +62,7 @@ class WorkoutViewModel @Inject constructor(
 ) : ViewModel() {
 
     private val editingWorkoutId = MutableStateFlow<Long?>(null)
+    private val showLauncher = MutableStateFlow(false)
     private val prAlerts = MutableStateFlow<List<AchievedPrAlert>>(emptyList())
     private val snackbarMessage = MutableStateFlow<String?>(null)
 
@@ -70,6 +74,22 @@ class WorkoutViewModel @Inject constructor(
         }
     }
 
+    private val auxFlow = combine(
+        workoutRepository.observeWorkoutPlans(),
+        showLauncher,
+        prAlerts,
+        snackbarMessage
+    ) { plans, launcher, alerts, msg ->
+        AuxWorkoutState(plans, launcher, alerts, msg)
+    }
+
+    private data class AuxWorkoutState(
+        val plans: List<WorkoutPlanEntity>,
+        val showLauncher: Boolean,
+        val alerts: List<AchievedPrAlert>,
+        val message: String?
+    )
+
     val uiState: StateFlow<WorkoutUiState> = combine(
         editingWorkoutId,
         currentWorkoutFlow,
@@ -77,8 +97,7 @@ class WorkoutViewModel @Inject constructor(
         exerciseRepository.observeActiveExercises(),
         workoutRepository.observeAllPersonalRecords(),
         settingsRepository.observeSettings(),
-        prAlerts,
-        snackbarMessage
+        auxFlow
     ) { values ->
         val editId = values[0] as Long?
         val workout = values[1] as WorkoutWithExercises?
@@ -89,9 +108,7 @@ class WorkoutViewModel @Inject constructor(
         @Suppress("UNCHECKED_CAST")
         val allPrs = values[4] as List<PersonalRecordEntity>
         val settings = values[5] as UserSettingsEntity
-        @Suppress("UNCHECKED_CAST")
-        val alerts = values[6] as List<AchievedPrAlert>
-        val message = values[7] as String?
+        val aux = values[6] as AuxWorkoutState
 
         val mode = settings.dumbbellVolumeMode
         val cycle = WorkoutCycleResolver.resolve(completedWorkouts.map { it.workout })
@@ -104,15 +121,17 @@ class WorkoutViewModel @Inject constructor(
         WorkoutUiState(
             editingWorkoutId = editId,
             workout = workout,
+            showLauncher = aux.showLauncher && editId == null,
             isHistoricalEdit = editId != null && workout?.workout?.status == WorkoutStatus.COMPLETED,
             cycleStatus = cycle,
             exercises = allExercises,
+            workoutPlans = aux.plans,
             settings = settings,
             comparisonsByWeId = comparisons,
             totalWorkoutVolumeKg = workout?.let { VolumeCalculator.calculateWorkoutVolume(it, mode) } ?: 0.0,
             totalSetsCount = workout?.exercises?.sumOf { it.sets.size } ?: 0,
-            prAlerts = alerts,
-            snackbarMessage = message
+            prAlerts = aux.alerts,
+            snackbarMessage = aux.message
         )
     }.stateIn(
         scope = viewModelScope,
@@ -122,16 +141,50 @@ class WorkoutViewModel @Inject constructor(
 
     fun openWorkoutForEdit(workoutId: Long?) {
         editingWorkoutId.value = workoutId
+        showLauncher.value = false
+    }
+
+    fun pauseToLauncher() {
+        showLauncher.value = true
+    }
+
+    fun continueActiveWorkout() {
+        editingWorkoutId.value = null
+        showLauncher.value = false
     }
 
     fun startWorkout(category: WorkoutCategory, prefillFromLast: Boolean) {
         viewModelScope.launch {
             editingWorkoutId.value = null
+            showLauncher.value = false
             workoutRepository.startWorkout(
                 category = category,
                 prefillFromLastSameCategory = prefillFromLast
             )
             snackbarMessage.value = "Started ${category.displayName} workout"
+        }
+    }
+
+    fun startWorkoutFromPlan(plan: WorkoutPlanEntity) {
+        viewModelScope.launch {
+            editingWorkoutId.value = null
+            showLauncher.value = false
+            workoutRepository.startWorkoutFromPlan(plan, uiState.value.exercises)
+            snackbarMessage.value = "Started plan: ${plan.name}"
+        }
+    }
+
+    fun saveWorkoutPlan(plan: WorkoutPlanEntity) {
+        viewModelScope.launch {
+            workoutRepository.saveWorkoutPlan(plan)
+            snackbarMessage.value = "Saved workout plan: ${plan.name}"
+        }
+    }
+
+    fun deleteWorkoutPlan(planId: Long) {
+        viewModelScope.launch {
+            workoutRepository.deleteWorkoutPlan(planId)
+            snackbarMessage.value = "Workout plan deleted"
         }
     }
 

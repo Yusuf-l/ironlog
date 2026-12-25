@@ -24,6 +24,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -127,6 +129,7 @@ fun WeeklyBodyAnatomySection(
     modifier: Modifier = Modifier
 ) {
     var selectedMuscle by remember { mutableStateOf<TargetMuscle?>(null) }
+    var showRulesInfo by remember { mutableStateOf(false) }
 
     val silhouetteRaw = remember {
         PathParser.createPathFromPathData(BodyAnatomyPaths.BODY_SILHOUETTE_PATH)
@@ -146,7 +149,7 @@ fun WeeklyBodyAnatomySection(
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(modifier = Modifier.padding(16.dp)) {
-                // Header row: MUSCLE MAP + target pill
+                // Header row: MUSCLE MAP + target pill + collapsible Rules button
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -158,21 +161,97 @@ fun WeeklyBodyAnatomySection(
                         color = TextSecondary,
                         fontWeight = FontWeight.SemiBold
                     )
-                    Surface(
-                        shape = RoundedCornerShape(20.dp),
-                        color = SurfaceElevated,
-                        border = BorderStroke(1.dp, SurfaceBorder)
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(
-                            text = if (periodMode == AnatomyPeriodMode.DAYS_30) {
-                                "Target: 48 sets / 30d"
-                            } else {
-                                "Target: 12 sets / wk"
-                            },
-                            style = MaterialTheme.typography.labelSmall,
-                            color = TextSecondary,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                        )
+                        Surface(
+                            shape = RoundedCornerShape(20.dp),
+                            color = SurfaceElevated,
+                            border = BorderStroke(1.dp, SurfaceBorder)
+                        ) {
+                            Text(
+                                text = if (periodMode == AnatomyPeriodMode.DAYS_30) {
+                                    "48 sets / 30d"
+                                } else {
+                                    "12 sets / wk"
+                                },
+                                style = MaterialTheme.typography.labelSmall,
+                                color = TextSecondary,
+                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp)
+                            )
+                        }
+                        Surface(
+                            shape = RoundedCornerShape(20.dp),
+                            color = if (showRulesInfo) CyanPrimary.copy(alpha = 0.2f) else SurfaceElevated,
+                            border = BorderStroke(
+                                1.dp,
+                                if (showRulesInfo) CyanPrimary else SurfaceBorder
+                            ),
+                            modifier = Modifier.clickable { showRulesInfo = !showRulesInfo }
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Info,
+                                    contentDescription = "Volume rules",
+                                    tint = CyanPrimary,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text(
+                                    text = "Rules",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = if (showRulesInfo) CyanPrimary else TextPrimary,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
+                        }
+                    }
+                }
+
+                if (showRulesInfo) {
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = SurfaceElevated,
+                        border = BorderStroke(1.dp, CyanPrimary.copy(alpha = 0.35f)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Text(
+                                text = "Fractional Effective Working Sets",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = TextPrimary,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = "• Primary muscle = +1.0 set per completed working set",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = TextSecondary
+                            )
+                            Text(
+                                text = "• Secondary synergist = +0.5 set per completed working set",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = TextSecondary
+                            )
+                            Text(
+                                text = "• Warm-up & No-Record entries are excluded. Weekly cycle resets every Monday.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = TextSecondary
+                            )
+                            Text(
+                                text = "• Full Volume target: ${summary.targetFullVolumeSets.toInt()} effective sets (${if (periodMode == AnatomyPeriodMode.DAYS_30) "30-day" else "weekly"}).",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = HeatFullColor,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
                     }
                 }
 

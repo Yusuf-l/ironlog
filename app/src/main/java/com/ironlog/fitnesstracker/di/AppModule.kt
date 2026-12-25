@@ -8,6 +8,7 @@ import com.ironlog.fitnesstracker.data.local.dao.ExerciseDao
 import com.ironlog.fitnesstracker.data.local.dao.PersonalRecordDao
 import com.ironlog.fitnesstracker.data.local.dao.UserSettingsDao
 import com.ironlog.fitnesstracker.data.local.dao.WorkoutDao
+import com.ironlog.fitnesstracker.data.local.dao.WorkoutPlanDao
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -43,6 +44,9 @@ object AppModule {
 
     @Provides
     fun provideUserSettingsDao(db: AppDatabase): UserSettingsDao = db.userSettingsDao()
+
+    @Provides
+    fun provideWorkoutPlanDao(db: AppDatabase): WorkoutPlanDao = db.workoutPlanDao()
 
     @Provides
     @Singleton

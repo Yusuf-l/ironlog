@@ -32,7 +32,10 @@ class DatabaseSeeder @Inject constructor(
     suspend fun ensureSeeded() {
         val settingsDao = database.userSettingsDao()
         val existingSettings = settingsDao.getSettings()
-        if (existingSettings?.isSeedInitialized == true) return
+        if (existingSettings?.isSeedInitialized == true) {
+            ensureNewBuiltInExercisesPresent()
+            return
+        }
 
         database.withTransaction {
             val currentSettings = settingsDao.getSettings()
@@ -378,6 +381,34 @@ class DatabaseSeeder @Inject constructor(
                     isSeedInitialized = true
                 )
             )
+        }
+    }
+
+    private suspend fun ensureNewBuiltInExercisesPresent() {
+        val exerciseDao = database.exerciseDao()
+        val now = System.currentTimeMillis()
+        for (spec in ExerciseMuscleCatalog.BUILT_IN_EXERCISES) {
+            val existing = exerciseDao.findByNormalizedNameAndCategory(spec.normalizedName, spec.category)
+            if (existing == null) {
+                runCatching {
+                    exerciseDao.insert(
+                        ExerciseEntity(
+                            name = spec.name,
+                            normalizedName = spec.normalizedName,
+                            muscleGroup = spec.muscleGroup,
+                            equipment = spec.equipment,
+                            category = spec.category,
+                            loadType = spec.loadType,
+                            isCustom = false,
+                            notes = spec.notes,
+                            createdAt = now,
+                            updatedAt = now,
+                            primaryMuscles = spec.primaryMuscles,
+                            secondaryMuscles = spec.secondaryMuscles
+                        )
+                    )
+                }
+            }
         }
     }
 }

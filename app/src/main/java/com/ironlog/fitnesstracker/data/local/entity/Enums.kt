@@ -101,7 +101,8 @@ enum class EquipmentType(val displayName: String) {
 
 @Serializable
 enum class ExerciseLoadType(val displayName: String, val shortLabel: String) {
-    STANDARD("Standard Weight", "kg"),
+    STANDARD("Standard (Both Sides)", "kg"),
+    UNILATERAL("Single Arm / Unilateral (L/R)", "kg/side"),
     DUMBBELL_SINGLE("Single Dumbbell", "kg/db"),
     DUMBBELL_COMBINED("Combined Dumbbells", "kg total"),
     BODYWEIGHT("Bodyweight", "BW")

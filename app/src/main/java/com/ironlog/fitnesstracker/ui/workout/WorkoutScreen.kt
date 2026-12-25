@@ -17,12 +17,18 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.EditNote
 import androidx.compose.material.icons.filled.FitnessCenter
 import androidx.compose.material.icons.filled.PlayArrow
+import com.ironlog.fitnesstracker.data.local.entity.ExerciseEntity
+import com.ironlog.fitnesstracker.data.local.entity.WorkoutPlanEntity
+import com.ironlog.fitnesstracker.data.local.relation.WorkoutWithExercises
+import com.ironlog.fitnesstracker.ui.theme.EmeraldContainer
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -78,6 +84,24 @@ fun WorkoutScreen(
     var showExercisePicker by remember { mutableStateOf(false) }
     var showWorkoutNoteDialog by remember { mutableStateOf(false) }
     var showDiscardConfirm by remember { mutableStateOf(false) }
+    var showPlanEditor by remember { mutableStateOf(false) }
+    var editingPlan by remember { mutableStateOf<WorkoutPlanEntity?>(null) }
+
+    if (showPlanEditor) {
+        WorkoutPlanEditorDialog(
+            existingPlan = editingPlan,
+            exercises = state.exercises,
+            onSave = { plan ->
+                viewModel.saveWorkoutPlan(plan)
+                showPlanEditor = false
+                editingPlan = null
+            },
+            onDismiss = {
+                showPlanEditor = false
+                editingPlan = null
+            }
+        )
+    }
 
     LaunchedEffect(state.snackbarMessage) {
         state.snackbarMessage?.let { msg ->
@@ -161,11 +185,28 @@ fun WorkoutScreen(
         snackbarHost = { SnackbarHost(snackbarHostState) }
     ) { innerPadding ->
         val activeWorkout = state.workout
-        if (activeWorkout == null) {
+        if (activeWorkout == null || state.showLauncher) {
             StartWorkoutLauncher(
                 recommendedCategory = state.cycleStatus.nextRecommendedCategory,
                 lastCompletedCategory = state.cycleStatus.lastCompletedCategory,
+                inProgressWorkout = activeWorkout,
+                inProgressSetsCount = state.totalSetsCount,
+                inProgressVolumeKg = state.totalWorkoutVolumeKg,
+                workoutPlans = state.workoutPlans,
+                exercises = state.exercises,
+                onContinueWorkout = { viewModel.continueActiveWorkout() },
+                onDiscardActiveWorkout = { showDiscardConfirm = true },
                 onStartWorkout = { cat, prefill -> viewModel.startWorkout(cat, prefill) },
+                onStartPlan = { plan -> viewModel.startWorkoutFromPlan(plan) },
+                onCreatePlan = {
+                    editingPlan = null
+                    showPlanEditor = true
+                },
+                onEditPlan = { plan ->
+                    editingPlan = plan
+                    showPlanEditor = true
+                },
+                onDeletePlan = { plan -> viewModel.deleteWorkoutPlan(plan.id) },
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(innerPadding)
@@ -193,6 +234,23 @@ fun WorkoutScreen(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
+                                    IconButton(
+                                        onClick = {
+                                            if (state.isHistoricalEdit) {
+                                                viewModel.openWorkoutForEdit(null)
+                                                onDoneHistoricalEdit()
+                                            } else {
+                                                viewModel.pauseToLauncher()
+                                            }
+                                        },
+                                        modifier = Modifier.size(36.dp)
+                                    ) {
+                                        Icon(
+                                            Icons.AutoMirrored.Filled.ArrowBack,
+                                            contentDescription = if (state.isHistoricalEdit) "Back" else "Exit and keep paused"
+                                        )
+                                    }
+                                    Spacer(modifier = Modifier.width(4.dp))
                                     CategoryBadge(activeWorkout.workout.category)
                                     Spacer(modifier = Modifier.width(8.dp))
                                     Text(
@@ -354,10 +412,22 @@ fun WorkoutScreen(
 private fun StartWorkoutLauncher(
     recommendedCategory: WorkoutCategory,
     lastCompletedCategory: WorkoutCategory?,
+    inProgressWorkout: WorkoutWithExercises?,
+    inProgressSetsCount: Int,
+    inProgressVolumeKg: Double,
+    workoutPlans: List<WorkoutPlanEntity>,
+    exercises: List<ExerciseEntity>,
+    onContinueWorkout: () -> Unit,
+    onDiscardActiveWorkout: () -> Unit,
     onStartWorkout: (WorkoutCategory, Boolean) -> Unit,
+    onStartPlan: (WorkoutPlanEntity) -> Unit,
+    onCreatePlan: () -> Unit,
+    onEditPlan: (WorkoutPlanEntity) -> Unit,
+    onDeletePlan: (WorkoutPlanEntity) -> Unit,
     modifier: Modifier = Modifier
 ) {
     var prefillPrevious by remember { mutableStateOf(true) }
+    val exById = remember(exercises) { exercises.associateBy { it.id } }
 
     LazyColumn(
         modifier = modifier,
@@ -375,11 +445,78 @@ private fun StartWorkoutLauncher(
                 text = if (lastCompletedCategory != null) {
                     "Last completed: ${lastCompletedCategory.displayName}. Recommended next in your Push → Pull → Leg & Abs cycle:"
                 } else {
-                    "Select a workout split to start recording sets."
+                    "Select a workout split or custom plan to start recording sets."
                 },
                 style = MaterialTheme.typography.bodyMedium,
                 color = TextSecondary
             )
+        }
+
+        // Continue Paused / In-Progress Workout Card
+        if (inProgressWorkout != null) {
+            item {
+                Card(
+                    shape = RoundedCornerShape(20.dp),
+                    colors = CardDefaults.cardColors(containerColor = EmeraldContainer),
+                    border = BorderStroke(1.5.dp, EmeraldPositive.copy(alpha = 0.65f))
+                ) {
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                CategoryBadge(inProgressWorkout.workout.category)
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    text = "IN PROGRESS",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = EmeraldPositive,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                            IconButton(
+                                onClick = onDiscardActiveWorkout,
+                                modifier = Modifier.size(34.dp)
+                            ) {
+                                Icon(
+                                    Icons.Default.Delete,
+                                    contentDescription = "Discard active workout",
+                                    tint = CoralNegative
+                                )
+                            }
+                        }
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            text = "${inProgressWorkout.workout.category.displayName} Session Paused",
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = "${inProgressWorkout.orderedExercises.size} exercises • $inProgressSetsCount sets • ${VolumeCalculator.formatWeight(inProgressVolumeKg)} kg",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = TextSecondary
+                        )
+                        Spacer(modifier = Modifier.height(12.dp))
+                        Button(
+                            onClick = onContinueWorkout,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(50.dp),
+                            shape = RoundedCornerShape(14.dp)
+                        ) {
+                            Icon(Icons.Default.PlayArrow, contentDescription = null)
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = "Continue Workout",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+                }
+            }
         }
 
         // Recommended Split Highlight Card
@@ -435,6 +572,113 @@ private fun StartWorkoutLauncher(
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold
                         )
+                    }
+                }
+            }
+        }
+
+        // Custom Workout Plans Section
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Workout Plans",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
+                )
+                FilledTonalButton(
+                    onClick = onCreatePlan,
+                    shape = RoundedCornerShape(12.dp),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+                ) {
+                    Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text("Create Plan", fontWeight = FontWeight.SemiBold)
+                }
+            }
+        }
+
+        if (workoutPlans.isEmpty()) {
+            item {
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = SurfaceCard,
+                    border = BorderStroke(1.dp, SurfaceBorder),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable(onClick = onCreatePlan)
+                ) {
+                    Text(
+                        text = "No custom workout plans yet. Tap \"Create Plan\" to build a reusable routine with your favorite exercises.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = TextSecondary,
+                        modifier = Modifier.padding(14.dp)
+                    )
+                }
+            }
+        } else {
+            workoutPlans.forEach { plan ->
+                item(key = "plan-${plan.id}") {
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = SurfaceCard,
+                        border = BorderStroke(1.dp, SurfaceBorder),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(modifier = Modifier.padding(14.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Text(
+                                            text = plan.name,
+                                            style = MaterialTheme.typography.titleSmall,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        CategoryBadge(plan.category)
+                                    }
+                                    Spacer(modifier = Modifier.height(4.dp))
+                                    val preview = plan.exerciseIds.mapNotNull { exById[it]?.name }.joinToString(" • ")
+                                    Text(
+                                        text = preview.ifBlank { "${plan.exerciseIds.size} exercises" },
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = TextSecondary,
+                                        maxLines = 2
+                                    )
+                                }
+                                Row {
+                                    IconButton(
+                                        onClick = { onEditPlan(plan) },
+                                        modifier = Modifier.size(34.dp)
+                                    ) {
+                                        Icon(Icons.Default.Edit, contentDescription = "Edit plan", modifier = Modifier.size(18.dp))
+                                    }
+                                    IconButton(
+                                        onClick = { onDeletePlan(plan) },
+                                        modifier = Modifier.size(34.dp)
+                                    ) {
+                                        Icon(Icons.Default.Delete, contentDescription = "Delete plan", tint = CoralNegative, modifier = Modifier.size(18.dp))
+                                    }
+                                }
+                            }
+                            Spacer(modifier = Modifier.height(10.dp))
+                            FilledTonalButton(
+                                onClick = { onStartPlan(plan) },
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(12.dp)
+                            ) {
+                                Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text("Start Plan (${plan.exerciseIds.size} exercises)", fontWeight = FontWeight.SemiBold)
+                            }
+                        }
                     }
                 }
             }

@@ -126,7 +126,59 @@ object DatabaseMigrations {
         }
     }
 
+    val MIGRATION_2_3 = object : Migration(2, 3) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            // 1. Add custom reusable workout_plans table without altering any existing workout tables
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `workout_plans` (
+                    `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                    `name` TEXT NOT NULL,
+                    `category` TEXT NOT NULL,
+                    `exerciseIds` TEXT NOT NULL,
+                    `notes` TEXT NOT NULL,
+                    `createdAt` INTEGER NOT NULL,
+                    `updatedAt` INTEGER NOT NULL
+                )
+                """.trimIndent()
+            )
+
+            // 2. Add new built-in biceps exercises safely if not already present
+            val now = System.currentTimeMillis()
+            val v14Specs = listOf(
+                "Biceps Curl Machine",
+                "Cable Biceps Curl"
+            ).mapNotNull { ExerciseMuscleCatalog.findSpec(it) }
+
+            for (spec in v14Specs) {
+                db.execSQL(
+                    """
+                    INSERT OR IGNORE INTO exercises (
+                        name, normalizedName, muscleGroup, equipment, category, loadType,
+                        isCustom, isArchived, notes, createdAt, updatedAt,
+                        primaryMuscles, secondaryMuscles
+                    ) VALUES (?, ?, ?, ?, ?, ?, 0, 0, ?, ?, ?, ?, ?)
+                    """.trimIndent(),
+                    arrayOf<Any>(
+                        spec.name,
+                        spec.normalizedName,
+                        spec.muscleGroup.name,
+                        spec.equipment.name,
+                        spec.category.name,
+                        spec.loadType.name,
+                        spec.notes,
+                        now,
+                        now,
+                        ExerciseMuscleCatalog.encodeMuscles(spec.primaryMuscles),
+                        ExerciseMuscleCatalog.encodeMuscles(spec.secondaryMuscles)
+                    )
+                )
+            }
+        }
+    }
+
     val ALL_MIGRATIONS: Array<Migration> = arrayOf(
-        MIGRATION_1_2
+        MIGRATION_1_2,
+        MIGRATION_2_3
     )
 }

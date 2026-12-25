@@ -67,4 +67,12 @@ class Converters {
 
     @TypeConverter
     fun toDumbbellVolumeMode(value: String): DumbbellVolumeMode = DumbbellVolumeMode.valueOf(value)
+
+    @TypeConverter
+    fun fromLongList(value: List<Long>): String = value.joinToString(",")
+
+    @TypeConverter
+    fun toLongList(value: String): List<Long> =
+        if (value.isBlank()) emptyList()
+        else value.split(",").mapNotNull { it.trim().toLongOrNull() }
 }

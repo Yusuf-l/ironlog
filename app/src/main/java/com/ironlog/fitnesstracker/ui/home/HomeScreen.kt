@@ -22,6 +22,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.automirrored.filled.TrendingUp
 import androidx.compose.material.icons.filled.EmojiEvents
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -32,6 +34,9 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -67,6 +72,8 @@ fun HomeScreen(
     val weeklyAnatomy by viewModel.weeklyAnatomyState.collectAsStateWithLifecycle()
     val cycle = summary.cycleStatus
     val nextCat = cycle.nextRecommendedCategory
+    var showRecentPrs by rememberSaveable { mutableStateOf(true) }
+    var showRecentImprovements by rememberSaveable { mutableStateOf(true) }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -359,171 +366,256 @@ fun HomeScreen(
             }
         }
 
-        // Recent Personal Records
+        // Collapsible Recent Personal Records
         item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+            Surface(
+                shape = RoundedCornerShape(14.dp),
+                color = SurfaceCard,
+                border = BorderStroke(1.dp, SurfaceBorder),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { showRecentPrs = !showRecentPrs }
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        Icons.Default.EmojiEvents,
-                        contentDescription = null,
-                        tint = GoldPr,
-                        modifier = Modifier.size(20.dp)
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(
-                        text = "Recent Personal Records",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-                Text(
-                    text = "See all",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = CyanPrimary,
-                    modifier = Modifier.clickable(onClick = onNavigateToProgress)
-                )
-            }
-        }
-
-        if (summary.recentPersonalRecords.isEmpty()) {
-            item {
-                Text(
-                    text = "Complete workouts to start tracking your personal records.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = TextSecondary
-                )
-            }
-        } else {
-            items(summary.recentPersonalRecords, key = { it.id }) { pr ->
-                Surface(
-                    shape = RoundedCornerShape(14.dp),
-                    color = SurfaceCard,
-                    border = BorderStroke(1.dp, SurfaceBorder),
-                    modifier = Modifier.fillMaxWidth()
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
                     Row(
-                        modifier = Modifier.padding(12.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.weight(1f)
                     ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(36.dp)
-                                    .background(GoldContainer, RoundedCornerShape(10.dp)),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    Icons.Default.EmojiEvents,
-                                    contentDescription = null,
-                                    tint = GoldPr,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            }
-                            Spacer(modifier = Modifier.width(10.dp))
-                            Column {
-                                Text(
-                                    text = pr.exerciseNameSnapshot,
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.SemiBold
-                                )
-                                Text(
-                                    text = "${pr.recordType.displayName} • ${DateFormatters.formatEpochDay(pr.achievedDateEpochDay)}",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = TextSecondary
-                                )
-                            }
-                        }
-                        val formattedValue = when (pr.recordType) {
-                            PersonalRecordType.MAX_WEIGHT -> "${VolumeCalculator.formatWeight(pr.value)} kg"
-                            PersonalRecordType.MAX_REPS -> "${pr.value.toInt()} reps"
-                            PersonalRecordType.MAX_SET_VOLUME -> "${VolumeCalculator.formatWeight(pr.value)} kg"
-                            PersonalRecordType.ESTIMATED_1RM -> "${VolumeCalculator.formatWeight(pr.value)} kg"
-                        }
+                        Icon(
+                            Icons.Default.EmojiEvents,
+                            contentDescription = null,
+                            tint = GoldPr,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = formattedValue,
-                            style = MaterialTheme.typography.titleSmall,
-                            color = GoldPr,
+                            text = "Recent Personal Records",
+                            style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold
+                        )
+                        if (summary.recentPersonalRecords.isNotEmpty()) {
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Surface(
+                                shape = RoundedCornerShape(8.dp),
+                                color = GoldContainer
+                            ) {
+                                Text(
+                                    text = "${summary.recentPersonalRecords.size}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = GoldPr,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                )
+                            }
+                        }
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (showRecentPrs) {
+                            Text(
+                                text = "See all",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = CyanPrimary,
+                                modifier = Modifier
+                                    .clickable(onClick = onNavigateToProgress)
+                                    .padding(end = 8.dp)
+                            )
+                        }
+                        Icon(
+                            imageVector = if (showRecentPrs) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+                            contentDescription = if (showRecentPrs) "Collapse personal records" else "Expand personal records",
+                            tint = TextSecondary
                         )
                     }
                 }
             }
         }
 
-        // Recent Performance Improvements
-        item {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(
-                    Icons.AutoMirrored.Filled.TrendingUp,
-                    contentDescription = null,
-                    tint = EmeraldPositive,
-                    modifier = Modifier.size(20.dp)
-                )
-                Spacer(modifier = Modifier.width(6.dp))
-                Text(
-                    text = "Recent Performance Improvements",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold
-                )
+        if (showRecentPrs) {
+            if (summary.recentPersonalRecords.isEmpty()) {
+                item {
+                    Text(
+                        text = "Complete workouts to start tracking your personal records.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = TextSecondary,
+                        modifier = Modifier.padding(horizontal = 4.dp)
+                    )
+                }
+            } else {
+                items(summary.recentPersonalRecords, key = { it.id }) { pr ->
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = SurfaceCard,
+                        border = BorderStroke(1.dp, SurfaceBorder),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(12.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(36.dp)
+                                        .background(GoldContainer, RoundedCornerShape(10.dp)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        Icons.Default.EmojiEvents,
+                                        contentDescription = null,
+                                        tint = GoldPr,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                                Spacer(modifier = Modifier.width(10.dp))
+                                Column {
+                                    Text(
+                                        text = pr.exerciseNameSnapshot,
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                    Text(
+                                        text = "${pr.recordType.displayName} • ${DateFormatters.formatEpochDay(pr.achievedDateEpochDay)}",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = TextSecondary
+                                    )
+                                }
+                            }
+                            val formattedValue = when (pr.recordType) {
+                                PersonalRecordType.MAX_WEIGHT -> "${VolumeCalculator.formatWeight(pr.value)} kg"
+                                PersonalRecordType.MAX_REPS -> "${pr.value.toInt()} reps"
+                                PersonalRecordType.MAX_SET_VOLUME -> "${VolumeCalculator.formatWeight(pr.value)} kg"
+                                PersonalRecordType.ESTIMATED_1RM -> "${VolumeCalculator.formatWeight(pr.value)} kg"
+                            }
+                            Text(
+                                text = formattedValue,
+                                style = MaterialTheme.typography.titleSmall,
+                                color = GoldPr,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+                }
             }
         }
 
-        if (summary.recentImprovements.isEmpty()) {
-            item {
-                Surface(
-                    shape = RoundedCornerShape(14.dp),
-                    color = SurfaceCard,
-                    border = BorderStroke(1.dp, SurfaceBorder),
-                    modifier = Modifier.fillMaxWidth()
+        // Collapsible Recent Performance Improvements
+        item {
+            Surface(
+                shape = RoundedCornerShape(14.dp),
+                color = SurfaceCard,
+                border = BorderStroke(1.dp, SurfaceBorder),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { showRecentImprovements = !showRecentImprovements }
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(
-                        text = "Log your next Push or Pull session to automatically highlight exercise-by-exercise improvements here.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = TextSecondary,
-                        modifier = Modifier.padding(14.dp)
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Icon(
+                            Icons.AutoMirrored.Filled.TrendingUp,
+                            contentDescription = null,
+                            tint = EmeraldPositive,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = "Recent Performance Improvements",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+                        if (summary.recentImprovements.isNotEmpty()) {
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Surface(
+                                shape = RoundedCornerShape(8.dp),
+                                color = EmeraldContainer
+                            ) {
+                                Text(
+                                    text = "${summary.recentImprovements.size}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = EmeraldPositive,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                )
+                            }
+                        }
+                    }
+                    Icon(
+                        imageVector = if (showRecentImprovements) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+                        contentDescription = if (showRecentImprovements) "Collapse improvements" else "Expand improvements",
+                        tint = TextSecondary
                     )
                 }
             }
-        } else {
-            items(summary.recentImprovements) { imp ->
-                Surface(
-                    shape = RoundedCornerShape(14.dp),
-                    color = SurfaceCard,
-                    border = BorderStroke(1.dp, EmeraldPositive.copy(alpha = 0.35f)),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Row(
-                        modifier = Modifier.padding(12.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+        }
+
+        if (showRecentImprovements) {
+            if (summary.recentImprovements.isEmpty()) {
+                item {
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = SurfaceCard,
+                        border = BorderStroke(1.dp, SurfaceBorder),
+                        modifier = Modifier.fillMaxWidth()
                     ) {
-                        Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Log your next Push or Pull session to automatically highlight exercise-by-exercise improvements here.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = TextSecondary,
+                            modifier = Modifier.padding(14.dp)
+                        )
+                    }
+                }
+            } else {
+                items(summary.recentImprovements) { imp ->
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = SurfaceCard,
+                        border = BorderStroke(1.dp, EmeraldPositive.copy(alpha = 0.35f)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(12.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = imp.exerciseName,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                                Text(
+                                    text = "${imp.summary} • ${DateFormatters.formatEpochDay(imp.workoutDateEpochDay)}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = TextSecondary
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(8.dp))
                             Text(
-                                text = imp.exerciseName,
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                            Text(
-                                text = "${imp.summary} • ${DateFormatters.formatEpochDay(imp.workoutDateEpochDay)}",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = TextSecondary
+                                text = imp.deltaText,
+                                style = MaterialTheme.typography.labelLarge,
+                                color = EmeraldPositive,
+                                fontWeight = FontWeight.Bold
                             )
                         }
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = imp.deltaText,
-                            style = MaterialTheme.typography.labelLarge,
-                            color = EmeraldPositive,
-                            fontWeight = FontWeight.Bold
-                        )
                     }
                 }
             }

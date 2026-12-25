@@ -21,7 +21,8 @@ object VolumeCalculator {
         loadType: ExerciseLoadType,
         mode: DumbbellVolumeMode
     ): Double = when {
-        loadType == ExerciseLoadType.DUMBBELL_SINGLE && mode == DumbbellVolumeMode.DOUBLE_PER_DUMBBELL -> 2.0
+        (loadType == ExerciseLoadType.DUMBBELL_SINGLE || loadType == ExerciseLoadType.UNILATERAL) &&
+            mode == DumbbellVolumeMode.DOUBLE_PER_DUMBBELL -> 2.0
         else -> 1.0
     }
 
@@ -191,7 +192,11 @@ object VolumeCalculator {
             return "$bwPart × $repsPart"
         }
         val approxPrefix = if (set.isApproximate) "~" else ""
-        val unit = if (loadType == ExerciseLoadType.DUMBBELL_SINGLE) "kg/db" else "kg"
+        val unit = when (loadType) {
+            ExerciseLoadType.DUMBBELL_SINGLE -> "kg/db"
+            ExerciseLoadType.UNILATERAL -> "kg/side"
+            else -> "kg"
+        }
         return when {
             set.weightKg != null && set.reps != null ->
                 "$approxPrefix${formatWeight(set.weightKg)} $unit × ${set.reps}"

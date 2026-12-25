@@ -208,7 +208,10 @@ fun ExerciseLogCard(
                         color = TextPrimary
                     )
                     Text(
-                        text = "${we.muscleGroupSnapshot.displayName} • ${we.equipmentSnapshot.displayName}",
+                        text = buildString {
+                            append("${we.muscleGroupSnapshot.displayName} • ${we.equipmentSnapshot.displayName}")
+                            if (loadType == ExerciseLoadType.UNILATERAL) append(" • Single Arm (L/R)")
+                        },
                         style = MaterialTheme.typography.bodySmall,
                         color = TextSecondary
                     )
@@ -220,11 +223,13 @@ fun ExerciseLogCard(
                     )
                 }
 
-                // Dumbbell weight mode quick toggle (One Dumbbell vs Combined)
-                if (we.equipmentSnapshot == EquipmentType.DUMBBELL ||
+                // Execution / weight mode quick toggle:
+                // - Dumbbells: 1 DB <-> 2 DB Total
+                // - Any other weighted exercise (Machine, Cable, Plate-Loaded, Barbell, Custom): Both Arms <-> 1-Arm (L/R)
+                val isDumbbellExercise = we.equipmentSnapshot == EquipmentType.DUMBBELL ||
                     loadType == ExerciseLoadType.DUMBBELL_SINGLE ||
                     loadType == ExerciseLoadType.DUMBBELL_COMBINED
-                ) {
+                if (isDumbbellExercise) {
                     val isSingle = loadType == ExerciseLoadType.DUMBBELL_SINGLE
                     Surface(
                         shape = RoundedCornerShape(8.dp),
@@ -240,6 +245,30 @@ fun ExerciseLogCard(
                             text = if (isSingle) "1 DB" else "2 DB Total",
                             style = MaterialTheme.typography.labelSmall,
                             color = CyanPrimary,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(4.dp))
+                } else if (loadType != ExerciseLoadType.BODYWEIGHT) {
+                    val isUnilateral = loadType == ExerciseLoadType.UNILATERAL
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = if (isUnilateral) VioletContainer else CyanContainer,
+                        border = BorderStroke(
+                            1.dp,
+                            if (isUnilateral) VioletDropSet.copy(alpha = 0.6f) else CyanPrimary.copy(alpha = 0.45f)
+                        ),
+                        modifier = Modifier.clickable {
+                            onChangeLoadType(
+                                if (isUnilateral) ExerciseLoadType.STANDARD else ExerciseLoadType.UNILATERAL
+                            )
+                        }
+                    ) {
+                        Text(
+                            text = if (isUnilateral) "1-Arm (L/R)" else "Both Arms",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (isUnilateral) VioletDropSet else CyanPrimary,
                             fontWeight = FontWeight.SemiBold,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                         )
@@ -782,6 +811,7 @@ private fun QuickSetRow(
                     val weightSub = when {
                         isBw -> "+kg"
                         loadType == ExerciseLoadType.DUMBBELL_SINGLE -> "kg/db"
+                        loadType == ExerciseLoadType.UNILATERAL -> "kg/side"
                         else -> "kg"
                     }
 
@@ -964,6 +994,7 @@ private fun DirectSetInputDialog(
                             when {
                                 isBw -> "Additional Weight (kg, optional)"
                                 loadType == ExerciseLoadType.DUMBBELL_SINGLE -> "Weight per Dumbbell (kg)"
+                                loadType == ExerciseLoadType.UNILATERAL -> "Weight per Side / Arm (kg)"
                                 else -> "Weight (kg)"
                             }
                         )

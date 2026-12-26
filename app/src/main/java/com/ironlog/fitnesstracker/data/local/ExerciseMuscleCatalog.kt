@@ -146,6 +146,15 @@ object ExerciseMuscleCatalog {
             equipment = EquipmentType.CABLE,
             category = WorkoutCategory.PULL
         ),
+        BuiltInExerciseSpec(
+            name = "Muscle-up",
+            muscleGroup = MuscleGroup.BACK,
+            primaryMuscles = listOf(LATS, MID_CHEST, TRICEPS_LATERAL_MEDIAL),
+            secondaryMuscles = listOf(FRONT_DELTS, BICEPS, FOREARMS, OBLIQUES_CORE),
+            equipment = EquipmentType.BODYWEIGHT,
+            category = WorkoutCategory.PULL,
+            loadType = ExerciseLoadType.BODYWEIGHT
+        ),
 
         // ==================== PUSH ====================
         BuiltInExerciseSpec(
@@ -268,6 +277,24 @@ object ExerciseMuscleCatalog {
             category = WorkoutCategory.PUSH,
             loadType = ExerciseLoadType.BODYWEIGHT
         ),
+        BuiltInExerciseSpec(
+            name = "Push-ups",
+            muscleGroup = MuscleGroup.CHEST,
+            primaryMuscles = listOf(MID_CHEST),
+            secondaryMuscles = listOf(FRONT_DELTS, TRICEPS_LATERAL_MEDIAL, OBLIQUES_CORE),
+            equipment = EquipmentType.BODYWEIGHT,
+            category = WorkoutCategory.PUSH,
+            loadType = ExerciseLoadType.BODYWEIGHT
+        ),
+        BuiltInExerciseSpec(
+            name = "Diamond Push-ups",
+            muscleGroup = MuscleGroup.TRICEPS,
+            primaryMuscles = listOf(TRICEPS_LATERAL_MEDIAL, MID_CHEST),
+            secondaryMuscles = listOf(TRICEPS_LONG_HEAD, FRONT_DELTS),
+            equipment = EquipmentType.BODYWEIGHT,
+            category = WorkoutCategory.PUSH,
+            loadType = ExerciseLoadType.BODYWEIGHT
+        ),
 
         // ==================== LEG & ABS ====================
         BuiltInExerciseSpec(
@@ -276,6 +303,14 @@ object ExerciseMuscleCatalog {
             primaryMuscles = listOf(QUADS, GLUTES),
             secondaryMuscles = listOf(HAMSTRINGS, LOWER_BACK, OBLIQUES_CORE),
             equipment = EquipmentType.BARBELL,
+            category = WorkoutCategory.LEG_ABS
+        ),
+        BuiltInExerciseSpec(
+            name = "Smith Machine Squat",
+            muscleGroup = MuscleGroup.LEGS,
+            primaryMuscles = listOf(QUADS, GLUTES),
+            secondaryMuscles = listOf(HAMSTRINGS, LOWER_BACK, OBLIQUES_CORE),
+            equipment = EquipmentType.SMITH_MACHINE,
             category = WorkoutCategory.LEG_ABS
         ),
         BuiltInExerciseSpec(

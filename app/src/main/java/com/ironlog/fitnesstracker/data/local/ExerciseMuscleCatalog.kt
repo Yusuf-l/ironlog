@@ -235,6 +235,15 @@ object ExerciseMuscleCatalog {
             loadType = ExerciseLoadType.DUMBBELL_SINGLE
         ),
         BuiltInExerciseSpec(
+            name = "Incline Dumbbell Chest Press",
+            muscleGroup = MuscleGroup.CHEST,
+            primaryMuscles = listOf(UPPER_CHEST, MID_CHEST),
+            secondaryMuscles = listOf(FRONT_DELTS, TRICEPS_LATERAL_MEDIAL),
+            equipment = EquipmentType.DUMBBELL,
+            category = WorkoutCategory.PUSH,
+            loadType = ExerciseLoadType.DUMBBELL_SINGLE
+        ),
+        BuiltInExerciseSpec(
             name = "Barbell Bench Press",
             muscleGroup = MuscleGroup.CHEST,
             primaryMuscles = listOf(MID_CHEST),

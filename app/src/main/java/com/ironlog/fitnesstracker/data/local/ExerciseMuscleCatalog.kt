@@ -48,6 +48,15 @@ object ExerciseMuscleCatalog {
             category = WorkoutCategory.PULL
         ),
         BuiltInExerciseSpec(
+            name = "Seated Cable Row (Lower Back)",
+            muscleGroup = MuscleGroup.BACK,
+            primaryMuscles = listOf(LOWER_BACK, LATS),
+            secondaryMuscles = listOf(MID_BACK, REAR_DELTS, BICEPS, FOREARMS),
+            equipment = EquipmentType.CABLE,
+            category = WorkoutCategory.PULL,
+            notes = "Low pull toward lower abdomen / waist"
+        ),
+        BuiltInExerciseSpec(
             name = "Plate-Loaded Seated Row",
             muscleGroup = MuscleGroup.BACK,
             primaryMuscles = listOf(MID_BACK, LATS),

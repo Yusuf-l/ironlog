@@ -94,6 +94,7 @@ fun ExerciseLogCard(
     comparison: ExerciseComparison?,
     weightIncrementKg: Double,
     dumbbellVolumeMode: DumbbellVolumeMode = DumbbellVolumeMode.SINGLE_AS_ENTERED,
+    bodyweightKg: Double? = null,
     canMoveUp: Boolean,
     canMoveDown: Boolean,
     onAddQuickSet: () -> Unit,
@@ -209,7 +210,7 @@ fun ExerciseLogCard(
                         fontWeight = FontWeight.Bold,
                         color = TextPrimary
                     )
-                    val exerciseVol = VolumeCalculator.calculateExerciseVolume(workoutExercise, dumbbellVolumeMode)
+                    val exerciseVol = VolumeCalculator.calculateExerciseVolume(workoutExercise, dumbbellVolumeMode, bodyweightKg)
                     Text(
                         text = buildString {
                             append("${we.muscleGroupSnapshot.displayName} • ${we.equipmentSnapshot.displayName}")

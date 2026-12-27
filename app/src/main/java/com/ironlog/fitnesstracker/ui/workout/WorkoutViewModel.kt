@@ -111,9 +111,10 @@ class WorkoutViewModel @Inject constructor(
         val aux = values[6] as AuxWorkoutState
 
         val mode = settings.dumbbellVolumeMode
+        val bwKg = settings.bodyweightKg
         val cycle = WorkoutCycleResolver.resolve(completedWorkouts.map { it.workout })
         val comparisons = if (workout != null) {
-            buildComparisons(workout, completedWorkouts, allPrs, mode)
+            buildComparisons(workout, completedWorkouts, allPrs, mode, bwKg)
         } else {
             emptyMap()
         }
@@ -128,7 +129,7 @@ class WorkoutViewModel @Inject constructor(
             workoutPlans = aux.plans,
             settings = settings,
             comparisonsByWeId = comparisons,
-            totalWorkoutVolumeKg = workout?.let { VolumeCalculator.calculateWorkoutVolume(it, mode) } ?: 0.0,
+            totalWorkoutVolumeKg = workout?.let { VolumeCalculator.calculateWorkoutVolume(it, mode, bwKg) } ?: 0.0,
             totalSetsCount = workout?.exercises?.sumOf { it.sets.size } ?: 0,
             prAlerts = aux.alerts,
             snackbarMessage = aux.message
@@ -377,7 +378,8 @@ class WorkoutViewModel @Inject constructor(
         currentWorkout: WorkoutWithExercises,
         completedWorkouts: List<WorkoutWithExercises>,
         allPrs: List<PersonalRecordEntity>,
-        mode: DumbbellVolumeMode
+        mode: DumbbellVolumeMode,
+        bodyweightKg: Double?
     ): Map<Long, ExerciseComparison> {
         val priorCompleted = completedWorkouts
             .filter { w ->
@@ -416,7 +418,8 @@ class WorkoutViewModel @Inject constructor(
                 previous = matchedPrevExercise,
                 previousWorkoutDateEpochDay = matchedWorkoutDate,
                 existingRecords = existingPrs,
-                dumbbellVolumeMode = mode
+                dumbbellVolumeMode = mode,
+                bodyweightKg = bodyweightKg
             )
         }
     }

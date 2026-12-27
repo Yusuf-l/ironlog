@@ -75,6 +75,7 @@ fun HistoryScreen(
         WorkoutDetailDialog(
             workout = workout,
             mode = state.dumbbellVolumeMode,
+            bodyweightKg = state.bodyweightKg,
             onEdit = {
                 inspectedWorkout = null
                 onEditWorkout(workout.workout.id)
@@ -151,7 +152,7 @@ fun HistoryScreen(
             }
         } else {
             items(state.workouts, key = { it.workout.id }) { workout ->
-                val volume = VolumeCalculator.calculateWorkoutVolume(workout, state.dumbbellVolumeMode)
+                val volume = VolumeCalculator.calculateWorkoutVolume(workout, state.dumbbellVolumeMode, state.bodyweightKg)
                 val setCount = workout.exercises.sumOf { it.sets.size }
 
                 Card(
@@ -229,11 +230,12 @@ fun HistoryScreen(
 private fun WorkoutDetailDialog(
     workout: WorkoutWithExercises,
     mode: DumbbellVolumeMode,
+    bodyweightKg: Double? = null,
     onEdit: () -> Unit,
     onDelete: () -> Unit,
     onDismiss: () -> Unit
 ) {
-    val totalVol = VolumeCalculator.calculateWorkoutVolume(workout, mode)
+    val totalVol = VolumeCalculator.calculateWorkoutVolume(workout, mode, bodyweightKg)
     AlertDialog(
         onDismissRequest = onDismiss,
         title = {

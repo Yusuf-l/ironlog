@@ -23,7 +23,8 @@ data class HistoryUiState(
     val workouts: List<WorkoutWithExercises> = emptyList(),
     val selectedCategory: WorkoutCategory? = null,
     val searchQuery: String = "",
-    val dumbbellVolumeMode: DumbbellVolumeMode = DumbbellVolumeMode.SINGLE_AS_ENTERED
+    val dumbbellVolumeMode: DumbbellVolumeMode = DumbbellVolumeMode.SINGLE_AS_ENTERED,
+    val bodyweightKg: Double? = null
 )
 
 @HiltViewModel
@@ -58,7 +59,8 @@ class HistoryViewModel @Inject constructor(
             workouts = filtered,
             selectedCategory = cat,
             searchQuery = query,
-            dumbbellVolumeMode = settings.dumbbellVolumeMode
+            dumbbellVolumeMode = settings.dumbbellVolumeMode,
+            bodyweightKg = settings.bodyweightKg
         )
     }.stateIn(
         scope = viewModelScope,

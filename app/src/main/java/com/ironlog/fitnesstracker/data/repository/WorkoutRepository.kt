@@ -597,8 +597,9 @@ class WorkoutRepository @Inject constructor(
     private suspend fun recomputeAllPersonalRecordsInternal(): List<PersonalRecordEntity> {
         val settings = userSettingsDao.getSettings()
         val mode = settings?.dumbbellVolumeMode ?: DumbbellVolumeMode.SINGLE_AS_ENTERED
+        val bwKg = settings?.bodyweightKg
         val allWorkouts = workoutDao.getAllWorkoutsWithDetails()
-        val computed = PersonalRecordEngine.computeAllPersonalRecords(allWorkouts, mode)
+        val computed = PersonalRecordEngine.computeAllPersonalRecords(allWorkouts, mode, bwKg)
         personalRecordDao.deleteAll()
         personalRecordDao.insertAll(computed)
         return computed

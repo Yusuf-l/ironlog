@@ -273,6 +273,18 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
+    fun setBodyweight(kg: Double?) {
+        viewModelScope.launch {
+            settingsRepository.updateBodyweight(kg)
+            workoutRepository.recomputeAllPersonalRecords()
+            snackbarMessage.value = if (kg != null && kg > 0.0) {
+                "Bodyweight saved: ${com.ironlog.fitnesstracker.domain.engine.VolumeCalculator.formatWeight(kg)} kg"
+            } else {
+                "Bodyweight cleared"
+            }
+        }
+    }
+
     fun setAmoledBlack(enabled: Boolean) {
         viewModelScope.launch {
             settingsRepository.updateAmoledBlack(enabled)

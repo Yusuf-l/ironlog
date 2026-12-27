@@ -18,7 +18,8 @@ object PreviousPerformanceComparator {
         previous: WorkoutExerciseWithSets?,
         previousWorkoutDateEpochDay: Long?,
         existingRecords: List<PersonalRecordEntity>,
-        dumbbellVolumeMode: DumbbellVolumeMode = DumbbellVolumeMode.SINGLE_AS_ENTERED
+        dumbbellVolumeMode: DumbbellVolumeMode = DumbbellVolumeMode.SINGLE_AS_ENTERED,
+        bodyweightKg: Double? = null
     ): ExerciseComparison {
         val loadType = current.workoutExercise.loadTypeSnapshot
         val prevLoadType = previous?.workoutExercise?.loadTypeSnapshot ?: loadType
@@ -45,8 +46,8 @@ object PreviousPerformanceComparator {
             )
         }
 
-        val prevVol = previous?.let { VolumeCalculator.calculateExerciseVolume(it, dumbbellVolumeMode) }
-        val currVol = VolumeCalculator.calculateExerciseVolume(current, dumbbellVolumeMode)
+        val prevVol = previous?.let { VolumeCalculator.calculateExerciseVolume(it, dumbbellVolumeMode, bodyweightKg) }
+        val currVol = VolumeCalculator.calculateExerciseVolume(current, dumbbellVolumeMode, bodyweightKg)
         val volDelta = if (prevVol != null && currVol != null) currVol - prevVol else null
         val volPct = if (prevVol != null && prevVol > 0.0 && volDelta != null) {
             (volDelta / prevVol) * 100.0
@@ -56,7 +57,7 @@ object PreviousPerformanceComparator {
         val currReps = VolumeCalculator.calculateExerciseTotalReps(current)
         val repsDelta = if (prevReps != null && currReps != null) currReps - prevReps else null
 
-        val achievedPrTypes = detectLivePrs(current, existingRecords, dumbbellVolumeMode)
+        val achievedPrTypes = detectLivePrs(current, existingRecords, dumbbellVolumeMode, bodyweightKg)
 
         return ExerciseComparison(
             exerciseName = current.workoutExercise.exerciseNameSnapshot,
@@ -150,7 +151,8 @@ object PreviousPerformanceComparator {
     private fun detectLivePrs(
         current: WorkoutExerciseWithSets,
         existingRecords: List<PersonalRecordEntity>,
-        dumbbellVolumeMode: DumbbellVolumeMode
+        dumbbellVolumeMode: DumbbellVolumeMode,
+        bodyweightKg: Double?
     ): List<PersonalRecordType> {
         if (current.workoutExercise.hasNoPerformanceRecord || current.sets.isEmpty()) return emptyList()
         val loadType = current.workoutExercise.loadTypeSnapshot
@@ -172,7 +174,7 @@ object PreviousPerformanceComparator {
                 result.add(PersonalRecordType.MAX_REPS)
             }
 
-            val setVol = VolumeCalculator.calculateSetVolume(setWithStages, loadType, dumbbellVolumeMode).weightedVolumeKg
+            val setVol = VolumeCalculator.calculateSetVolume(setWithStages, loadType, dumbbellVolumeMode, bodyweightKg).weightedVolumeKg
             val prevMaxVol = byType[PersonalRecordType.MAX_SET_VOLUME]?.value
             if (setVol != null && prevMaxVol != null && setVol > prevMaxVol) {
                 result.add(PersonalRecordType.MAX_SET_VOLUME)

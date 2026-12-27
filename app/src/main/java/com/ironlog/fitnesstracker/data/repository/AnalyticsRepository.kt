@@ -52,6 +52,7 @@ class AnalyticsRepository @Inject constructor(
             userSettingsDao.observeSettings()
         ) { allWorkouts, allPrs, settings ->
             val mode = settings?.dumbbellVolumeMode ?: DumbbellVolumeMode.SINGLE_AS_ENTERED
+            val bwKg = settings?.bodyweightKg
             val completed = allWorkouts
                 .filter { it.workout.status == WorkoutStatus.COMPLETED }
                 .sortedWith(
@@ -70,9 +71,9 @@ class AnalyticsRepository @Inject constructor(
                 val d = LocalDate.ofEpochDay(it.workout.dateEpochDay)
                 !d.isBefore(sevenDaysAgo) && !d.isAfter(today)
             }
-            val weeklyVolume = thisWeekWorkouts.sumOf { VolumeCalculator.calculateWorkoutVolume(it, mode) }
+            val weeklyVolume = thisWeekWorkouts.sumOf { VolumeCalculator.calculateWorkoutVolume(it, mode, bwKg) }
 
-            val improvements = computeRecentImprovements(completed, mode)
+            val improvements = computeRecentImprovements(completed, mode, bwKg)
 
             DashboardSummary(
                 cycleStatus = cycleStatus,
@@ -80,7 +81,7 @@ class AnalyticsRepository @Inject constructor(
                 lastCompletedCategory = lastCompleted?.workout?.category,
                 lastCompletedDateEpochDay = lastCompleted?.workout?.dateEpochDay,
                 lastCompletedExerciseCount = lastCompleted?.exercises?.size ?: 0,
-                lastCompletedVolumeKg = lastCompleted?.let { VolumeCalculator.calculateWorkoutVolume(it, mode) } ?: 0.0,
+                lastCompletedVolumeKg = lastCompleted?.let { VolumeCalculator.calculateWorkoutVolume(it, mode, bwKg) } ?: 0.0,
                 workoutsThisWeek = thisWeekWorkouts.size,
                 totalCompletedWorkouts = completed.size,
                 weeklyTrainingVolumeKg = weeklyVolume,
@@ -103,6 +104,7 @@ class AnalyticsRepository @Inject constructor(
             userSettingsDao.observeSettings()
         ) { completedWorkouts, exercises, prs, settings ->
             val mode = settings?.dumbbellVolumeMode ?: DumbbellVolumeMode.SINGLE_AS_ENTERED
+            val bwKg = settings?.bodyweightKg
             val exercise = exercises.firstOrNull { it.id == exerciseId }
                 ?: exerciseDao.getById(exerciseId)
                 ?: return@combine null
@@ -112,7 +114,8 @@ class AnalyticsRepository @Inject constructor(
                 completedWorkouts = completedWorkouts,
                 prs = prs,
                 range = range,
-                mode = mode
+                mode = mode,
+                bodyweightKg = bwKg
             )
         }
     }
@@ -137,6 +140,7 @@ class AnalyticsRepository @Inject constructor(
             userSettingsDao.observeSettings()
         ) { completedWorkouts, settings ->
             val mode = settings?.dumbbellVolumeMode ?: DumbbellVolumeMode.SINGLE_AS_ENTERED
+            val bwKg = settings?.bodyweightKg
             val filtered = filterByRange(completedWorkouts, range)
             val grouped = filtered.groupBy { w ->
                 LocalDate.ofEpochDay(w.workout.dateEpochDay)
@@ -151,7 +155,7 @@ class AnalyticsRepository @Inject constructor(
                         weekStartEpochDay = weekEpoch,
                         weekLabel = weekDate.format(shortDateFormatter),
                         workoutCount = list.size,
-                        totalVolumeKg = list.sumOf { VolumeCalculator.calculateWorkoutVolume(it, mode) }
+                        totalVolumeKg = list.sumOf { VolumeCalculator.calculateWorkoutVolume(it, mode, bwKg) }
                     )
                 }
         }
@@ -162,7 +166,8 @@ class AnalyticsRepository @Inject constructor(
         completedWorkouts: List<WorkoutWithExercises>,
         prs: List<PersonalRecordEntity>,
         range: TimeRangeFilter,
-        mode: DumbbellVolumeMode
+        mode: DumbbellVolumeMode,
+        bodyweightKg: Double? = null
     ): ExerciseProgressStats {
         val filtered = filterByRange(completedWorkouts, range)
             .sortedWith(
@@ -213,7 +218,7 @@ class AnalyticsRepository @Inject constructor(
                 totalValidSets += validCountThisSession
 
                 val totalReps = VolumeCalculator.calculateExerciseTotalReps(we)
-                val totalVol = VolumeCalculator.calculateExerciseVolume(we, mode)
+                val totalVol = VolumeCalculator.calculateExerciseVolume(we, mode, bodyweightKg)
 
                 if (maxWeight != null) {
                     weightPoints.add(
@@ -290,7 +295,8 @@ class AnalyticsRepository @Inject constructor(
 
     private fun computeRecentImprovements(
         completedDesc: List<WorkoutWithExercises>,
-        mode: DumbbellVolumeMode
+        mode: DumbbellVolumeMode,
+        bodyweightKg: Double? = null
     ): List<RecentImprovement> {
         val improvements = mutableListOf<RecentImprovement>()
         val chronological = completedDesc.reversed()
@@ -308,7 +314,8 @@ class AnalyticsRepository @Inject constructor(
                         previous = prev.second,
                         previousWorkoutDateEpochDay = prev.first,
                         existingRecords = emptyList(),
-                        dumbbellVolumeMode = mode
+                        dumbbellVolumeMode = mode,
+                        bodyweightKg = bodyweightKg
                     )
                     val volDelta = comparison.volumeDeltaKg
                     val repsDelta = comparison.repsDeltaTotal

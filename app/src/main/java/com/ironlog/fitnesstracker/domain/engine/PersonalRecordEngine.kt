@@ -16,7 +16,8 @@ object PersonalRecordEngine {
      */
     fun computeAllPersonalRecords(
         workouts: List<WorkoutWithExercises>,
-        dumbbellVolumeMode: DumbbellVolumeMode = DumbbellVolumeMode.SINGLE_AS_ENTERED
+        dumbbellVolumeMode: DumbbellVolumeMode = DumbbellVolumeMode.SINGLE_AS_ENTERED,
+        bodyweightKg: Double? = null
     ): List<PersonalRecordEntity> {
         val bestByKey = LinkedHashMap<Pair<Long, PersonalRecordType>, PersonalRecordEntity>()
 
@@ -93,7 +94,8 @@ object PersonalRecordEngine {
                     val setVolume = VolumeCalculator.calculateSetVolume(
                         setWithStages = setWithStages,
                         loadType = loadType,
-                        dumbbellVolumeMode = dumbbellVolumeMode
+                        dumbbellVolumeMode = dumbbellVolumeMode,
+                        bodyweightKg = bodyweightKg
                     ).weightedVolumeKg
                     if (setVolume != null && setVolume > 0.0) {
                         considerRecord(

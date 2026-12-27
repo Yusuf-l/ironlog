@@ -27,7 +27,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Backup
@@ -440,6 +442,82 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
                                 text = mode.displayName,
                                 style = MaterialTheme.typography.bodySmall
                             )
+                        }
+                    }
+
+                    HorizontalDivider(modifier = Modifier.padding(vertical = 10.dp), color = SurfaceBorder)
+                    // Bodyweight (BW) Setting
+                    var bwText by remember(state.settings.bodyweightKg) {
+                        mutableStateOf(
+                            state.settings.bodyweightKg?.let {
+                                com.ironlog.fitnesstracker.domain.engine.VolumeCalculator.formatWeight(it)
+                            }.orEmpty()
+                        )
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Bodyweight (BW)",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Text(
+                                text = "Used to calculate Bodyweight exercise volume while sets still show as BW",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = TextSecondary
+                            )
+                        }
+                        state.settings.bodyweightKg?.let { savedBw ->
+                            Surface(
+                                shape = RoundedCornerShape(8.dp),
+                                color = CyanPrimary.copy(alpha = 0.16f),
+                                border = BorderStroke(1.dp, CyanPrimary.copy(alpha = 0.45f))
+                            ) {
+                                Text(
+                                    text = "${com.ironlog.fitnesstracker.domain.engine.VolumeCalculator.formatWeight(savedBw)} kg",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = CyanPrimary,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                )
+                            }
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        OutlinedTextField(
+                            value = bwText,
+                            onValueChange = { bwText = it },
+                            placeholder = { Text("e.g. 79") },
+                            suffix = { Text("kg") },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                            modifier = Modifier.weight(1f)
+                        )
+                        Button(
+                            onClick = {
+                                val parsed = bwText.replace(',', '.').toDoubleOrNull()?.takeIf { it > 0.0 }
+                                viewModel.setBodyweight(parsed)
+                            },
+                            shape = RoundedCornerShape(10.dp)
+                        ) {
+                            Text("Save")
+                        }
+                        if (state.settings.bodyweightKg != null) {
+                            TextButton(onClick = {
+                                bwText = ""
+                                viewModel.setBodyweight(null)
+                            }) {
+                                Text("Clear", color = CoralNegative)
+                            }
                         }
                     }
 

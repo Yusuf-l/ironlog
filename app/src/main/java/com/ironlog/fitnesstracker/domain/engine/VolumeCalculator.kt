@@ -37,7 +37,8 @@ object VolumeCalculator {
     fun calculateSetVolume(
         setWithStages: SetWithStages,
         loadType: ExerciseLoadType,
-        dumbbellVolumeMode: DumbbellVolumeMode = DumbbellVolumeMode.SINGLE_AS_ENTERED
+        dumbbellVolumeMode: DumbbellVolumeMode = DumbbellVolumeMode.SINGLE_AS_ENTERED,
+        bodyweightKg: Double? = null
     ): SetVolumeResult {
         val set = setWithStages.set
         if (!set.isCompleted) {
@@ -72,15 +73,17 @@ object VolumeCalculator {
 
         if (loadType == ExerciseLoadType.BODYWEIGHT || set.setType == SetType.BODYWEIGHT) {
             val reps = set.reps
-            val addWeight = set.additionalWeightKg
+            val addWeight = set.additionalWeightKg?.takeIf { it > 0.0 } ?: 0.0
             val bwReps = if (reps != null && reps > 0) reps else null
-            val addVol = if (addWeight != null && addWeight > 0.0 && reps != null && reps > 0) {
-                addWeight * reps
+            val addVol = if (addWeight > 0.0 && bwReps != null) addWeight * bwReps else null
+            val baseBw = bodyweightKg?.takeIf { it > 0.0 }
+            val totalBwVol = if (bwReps != null) {
+                if (baseBw != null) (baseBw + addWeight) * bwReps else addVol
             } else {
                 null
             }
             return SetVolumeResult(
-                weightedVolumeKg = addVol,
+                weightedVolumeKg = totalBwVol,
                 bodyweightReps = bwReps,
                 additionalWeightVolumeKg = addVol,
                 hasIncompleteData = reps == null
@@ -108,7 +111,8 @@ object VolumeCalculator {
 
     fun calculateExerciseVolume(
         exercise: WorkoutExerciseWithSets,
-        dumbbellVolumeMode: DumbbellVolumeMode = DumbbellVolumeMode.SINGLE_AS_ENTERED
+        dumbbellVolumeMode: DumbbellVolumeMode = DumbbellVolumeMode.SINGLE_AS_ENTERED,
+        bodyweightKg: Double? = null
     ): Double? {
         if (exercise.workoutExercise.hasNoPerformanceRecord || exercise.sets.isEmpty()) {
             return null
@@ -120,7 +124,8 @@ object VolumeCalculator {
             val vol = calculateSetVolume(
                 setWithStages = s,
                 loadType = exercise.workoutExercise.loadTypeSnapshot,
-                dumbbellVolumeMode = dumbbellVolumeMode
+                dumbbellVolumeMode = dumbbellVolumeMode,
+                bodyweightKg = bodyweightKg
             ).weightedVolumeKg
             if (vol != null) {
                 sum += vol
@@ -159,10 +164,11 @@ object VolumeCalculator {
 
     fun calculateWorkoutVolume(
         workout: WorkoutWithExercises,
-        dumbbellVolumeMode: DumbbellVolumeMode = DumbbellVolumeMode.SINGLE_AS_ENTERED
+        dumbbellVolumeMode: DumbbellVolumeMode = DumbbellVolumeMode.SINGLE_AS_ENTERED,
+        bodyweightKg: Double? = null
     ): Double {
         return workout.exercises.mapNotNull {
-            calculateExerciseVolume(it, dumbbellVolumeMode)
+            calculateExerciseVolume(it, dumbbellVolumeMode, bodyweightKg)
         }.sum()
     }
 

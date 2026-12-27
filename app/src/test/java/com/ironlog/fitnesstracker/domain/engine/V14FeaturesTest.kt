@@ -78,4 +78,38 @@ class V14FeaturesTest {
         assertEquals(ids, conv.toLongList(conv.fromLongList(ids)))
         assertTrue(conv.toLongList("").isEmpty())
     }
+
+    @Test
+    fun bodyweightSettingCalculatesVolumeWhilePreservingBwDisplay() {
+        val pureBw = SetWithStages(
+            set = ExerciseSetEntity(
+                id = 10,
+                workoutExerciseId = 2,
+                setNumber = 1,
+                setType = SetType.BODYWEIGHT,
+                weightKg = null,
+                additionalWeightKg = null,
+                reps = 12,
+                isCompleted = true
+            ),
+            stages = emptyList()
+        )
+        assertEquals("BW × 12 reps", VolumeCalculator.formatSetSummary(pureBw, ExerciseLoadType.BODYWEIGHT))
+        assertEquals(
+            948.0,
+            VolumeCalculator.calculateSetVolume(pureBw, ExerciseLoadType.BODYWEIGHT, DumbbellVolumeMode.SINGLE_AS_ENTERED, 79.0).weightedVolumeKg!!,
+            0.001
+        )
+
+        val weightedBw = SetWithStages(
+            set = pureBw.set.copy(additionalWeightKg = 10.0, reps = 10),
+            stages = emptyList()
+        )
+        assertEquals("BW + 10 kg × 10 reps", VolumeCalculator.formatSetSummary(weightedBw, ExerciseLoadType.BODYWEIGHT))
+        assertEquals(
+            890.0,
+            VolumeCalculator.calculateSetVolume(weightedBw, ExerciseLoadType.BODYWEIGHT, DumbbellVolumeMode.SINGLE_AS_ENTERED, 79.0).weightedVolumeKg!!,
+            0.001
+        )
+    }
 }

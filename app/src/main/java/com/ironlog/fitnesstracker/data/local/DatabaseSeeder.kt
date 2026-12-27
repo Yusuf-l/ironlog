@@ -387,6 +387,57 @@ class DatabaseSeeder @Inject constructor(
     private suspend fun ensureNewBuiltInExercisesPresent() {
         val exerciseDao = database.exerciseDao()
         val now = System.currentTimeMillis()
+
+        // v1.5.6 in-place correction: rename v1.5.5 "Seated Cable Row (Lower Back)" -> "Seated Cable Row (Low Pull / Lats)"
+        // and update its anatomical primary/secondary muscles without losing any logged history.
+        val lowPullSpec = ExerciseMuscleCatalog.findSpec("Seated Cable Row (Low Pull / Lats)")
+        if (lowPullSpec != null) {
+            val legacyRow = exerciseDao.findByNormalizedNameAndCategory(
+                ExerciseEntity.normalizeExerciseName("Seated Cable Row (Lower Back)"),
+                WorkoutCategory.PULL
+            )
+            val updatedRow = exerciseDao.findByNormalizedNameAndCategory(
+                lowPullSpec.normalizedName,
+                WorkoutCategory.PULL
+            )
+            if (legacyRow != null && !legacyRow.isCustom && updatedRow == null) {
+                runCatching {
+                    exerciseDao.update(
+                        legacyRow.copy(
+                            name = lowPullSpec.name,
+                            normalizedName = lowPullSpec.normalizedName,
+                            primaryMuscles = lowPullSpec.primaryMuscles,
+                            secondaryMuscles = lowPullSpec.secondaryMuscles,
+                            notes = lowPullSpec.notes,
+                            updatedAt = now
+                        )
+                    )
+                }
+            }
+        }
+
+        // v1.5.6 anatomical correction: ensure built-in "Seated Row" includes LOWER_BACK as secondary stabilizer.
+        val seatedRowSpec = ExerciseMuscleCatalog.findSpec("Seated Row")
+        if (seatedRowSpec != null) {
+            val existingSeatedRow = exerciseDao.findByNormalizedNameAndCategory(
+                seatedRowSpec.normalizedName,
+                WorkoutCategory.PULL
+            )
+            if (existingSeatedRow != null && !existingSeatedRow.isCustom &&
+                existingSeatedRow.secondaryMuscles != seatedRowSpec.secondaryMuscles
+            ) {
+                runCatching {
+                    exerciseDao.update(
+                        existingSeatedRow.copy(
+                            primaryMuscles = seatedRowSpec.primaryMuscles,
+                            secondaryMuscles = seatedRowSpec.secondaryMuscles,
+                            updatedAt = now
+                        )
+                    )
+                }
+            }
+        }
+
         for (spec in ExerciseMuscleCatalog.BUILT_IN_EXERCISES) {
             val existing = exerciseDao.findByNormalizedNameAndCategory(spec.normalizedName, spec.category)
             if (existing == null) {

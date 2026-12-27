@@ -43,18 +43,37 @@ object ExerciseMuscleCatalog {
             name = "Seated Row",
             muscleGroup = MuscleGroup.BACK,
             primaryMuscles = listOf(MID_BACK, LATS),
-            secondaryMuscles = listOf(REAR_DELTS, BICEPS, FOREARMS),
+            secondaryMuscles = listOf(REAR_DELTS, LOWER_BACK, BICEPS, FOREARMS),
             equipment = EquipmentType.CABLE,
             category = WorkoutCategory.PULL
         ),
         BuiltInExerciseSpec(
-            name = "Seated Cable Row (Lower Back)",
+            name = "Seated Cable Row (Low Pull / Lats)",
             muscleGroup = MuscleGroup.BACK,
-            primaryMuscles = listOf(LOWER_BACK, LATS),
-            secondaryMuscles = listOf(MID_BACK, REAR_DELTS, BICEPS, FOREARMS),
+            primaryMuscles = listOf(LATS),
+            secondaryMuscles = listOf(MID_BACK, LOWER_BACK, REAR_DELTS, BICEPS, FOREARMS),
             equipment = EquipmentType.CABLE,
             category = WorkoutCategory.PULL,
-            notes = "Low pull toward lower abdomen / waist"
+            notes = "Low pull toward lower abdomen / waist (lat-focused; lower back stabilizes)"
+        ),
+        BuiltInExerciseSpec(
+            name = "45° Back Extension (Hyperextension)",
+            muscleGroup = MuscleGroup.BACK,
+            primaryMuscles = listOf(LOWER_BACK, GLUTES),
+            secondaryMuscles = listOf(HAMSTRINGS),
+            equipment = EquipmentType.BODYWEIGHT,
+            category = WorkoutCategory.PULL,
+            loadType = ExerciseLoadType.BODYWEIGHT,
+            notes = "45° bench hyperextension; add plate weight via BW + extra kg"
+        ),
+        BuiltInExerciseSpec(
+            name = "Cable Pull-Through",
+            muscleGroup = MuscleGroup.BACK,
+            primaryMuscles = listOf(LOWER_BACK, GLUTES),
+            secondaryMuscles = listOf(HAMSTRINGS),
+            equipment = EquipmentType.CABLE,
+            category = WorkoutCategory.PULL,
+            notes = "Cable rope hip hinge between legs; spine-friendly lower back & glute builder"
         ),
         BuiltInExerciseSpec(
             name = "Plate-Loaded Seated Row",
@@ -402,7 +421,9 @@ object ExerciseMuscleCatalog {
     private val byNormalizedName: Map<String, BuiltInExerciseSpec> =
         BUILT_IN_EXERCISES.associateBy { it.normalizedName } + mapOf(
             // Legacy v1.0.0 name alias
-            "overhead triceps extension" to BUILT_IN_EXERCISES.first { it.name == "Overhead Cable Triceps Extension" }
+            "overhead triceps extension" to BUILT_IN_EXERCISES.first { it.name == "Overhead Cable Triceps Extension" },
+            // Legacy v1.5.5 name alias
+            "seated cable row (lower back)" to BUILT_IN_EXERCISES.first { it.name == "Seated Cable Row (Low Pull / Lats)" }
         )
 
     fun findSpec(name: String): BuiltInExerciseSpec? =

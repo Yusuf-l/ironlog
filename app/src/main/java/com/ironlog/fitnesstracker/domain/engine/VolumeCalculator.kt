@@ -28,6 +28,24 @@ object VolumeCalculator {
         else -> 1.0
     }
 
+    private val FULL_BW_SUSPENDED_REGEX =
+        Regex("\\b(pull[\\s-]?ups?|chin[\\s-]?ups?|muscle[\\s-]?ups?|barfiks|dips?)\\b")
+    private val EXCLUDED_PARTIAL_BW_REGEX =
+        Regex("\\b(assisted|bench\\s+dips?|australian)\\b")
+
+    /**
+     * Only true suspended / full-bodyweight bar & dip movements (Pull-ups, Chin-ups, Dips,
+     * Muscle-up and their derivatives) count Settings bodyweightKg toward lifted volume.
+     * Partial-bodyweight movements (Push-ups, Back Extension, Hanging Leg Raise, Ab Wheel, etc.)
+     * still display as BW / BW + extra kg, but only any extra added weight counts toward kg volume.
+     */
+    fun countsBodyweightTowardVolume(exerciseName: String): Boolean {
+        val norm = exerciseName.trim().lowercase(Locale.US).replace('ı', 'i')
+        if (norm.isEmpty()) return false
+        if (EXCLUDED_PARTIAL_BW_REGEX.containsMatchIn(norm)) return false
+        return FULL_BW_SUSPENDED_REGEX.containsMatchIn(norm)
+    }
+
     /**
      * Computes volume for a single set while strictly obeying:
      * - Drop sets calculate every stage independently.
@@ -38,7 +56,8 @@ object VolumeCalculator {
         setWithStages: SetWithStages,
         loadType: ExerciseLoadType,
         dumbbellVolumeMode: DumbbellVolumeMode = DumbbellVolumeMode.SINGLE_AS_ENTERED,
-        bodyweightKg: Double? = null
+        bodyweightKg: Double? = null,
+        includeBodyweightInVolume: Boolean = true
     ): SetVolumeResult {
         val set = setWithStages.set
         if (!set.isCompleted) {
@@ -76,7 +95,7 @@ object VolumeCalculator {
             val addWeight = set.additionalWeightKg?.takeIf { it > 0.0 } ?: 0.0
             val bwReps = if (reps != null && reps > 0) reps else null
             val addVol = if (addWeight > 0.0 && bwReps != null) addWeight * bwReps else null
-            val baseBw = bodyweightKg?.takeIf { it > 0.0 }
+            val baseBw = if (includeBodyweightInVolume) bodyweightKg?.takeIf { it > 0.0 } else null
             val totalBwVol = if (bwReps != null) {
                 if (baseBw != null) (baseBw + addWeight) * bwReps else addVol
             } else {
@@ -117,6 +136,7 @@ object VolumeCalculator {
         if (exercise.workoutExercise.hasNoPerformanceRecord || exercise.sets.isEmpty()) {
             return null
         }
+        val includeBw = countsBodyweightTowardVolume(exercise.workoutExercise.exerciseNameSnapshot)
         var sum = 0.0
         var hasAnyValid = false
         for (s in exercise.orderedSets) {
@@ -125,7 +145,8 @@ object VolumeCalculator {
                 setWithStages = s,
                 loadType = exercise.workoutExercise.loadTypeSnapshot,
                 dumbbellVolumeMode = dumbbellVolumeMode,
-                bodyweightKg = bodyweightKg
+                bodyweightKg = bodyweightKg,
+                includeBodyweightInVolume = includeBw
             ).weightedVolumeKg
             if (vol != null) {
                 sum += vol

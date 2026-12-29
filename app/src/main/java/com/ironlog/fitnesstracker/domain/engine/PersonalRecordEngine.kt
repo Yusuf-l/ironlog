@@ -95,7 +95,8 @@ object PersonalRecordEngine {
                         setWithStages = setWithStages,
                         loadType = loadType,
                         dumbbellVolumeMode = dumbbellVolumeMode,
-                        bodyweightKg = bodyweightKg
+                        bodyweightKg = bodyweightKg,
+                        includeBodyweightInVolume = VolumeCalculator.countsBodyweightTowardVolume(exerciseName)
                     ).weightedVolumeKg
                     if (setVolume != null && setVolume > 0.0) {
                         considerRecord(

@@ -153,4 +153,74 @@ class VolumeCalculatorTest {
         assertNull(VolumeCalculator.calculateExerciseVolume(we))
         assertNull(VolumeCalculator.calculateExerciseTotalReps(we))
     }
+
+    @Test
+    fun bodyweightVolume_appliesOnlyToSuspendedBarAndDipDerivatives() {
+        assertTrue(VolumeCalculator.countsBodyweightTowardVolume("Pull-ups"))
+        assertTrue(VolumeCalculator.countsBodyweightTowardVolume("Dips"))
+        assertTrue(VolumeCalculator.countsBodyweightTowardVolume("Muscle-up"))
+        assertTrue(VolumeCalculator.countsBodyweightTowardVolume("Weighted Chin-ups"))
+        assertTrue(VolumeCalculator.countsBodyweightTowardVolume("Ring Dips"))
+        assertTrue(VolumeCalculator.countsBodyweightTowardVolume("Geniş Barfiks"))
+
+        assertEquals(false, VolumeCalculator.countsBodyweightTowardVolume("Push-ups"))
+        assertEquals(false, VolumeCalculator.countsBodyweightTowardVolume("Diamond Push-ups"))
+        assertEquals(false, VolumeCalculator.countsBodyweightTowardVolume("45° Back Extension (Hyperextension)"))
+        assertEquals(false, VolumeCalculator.countsBodyweightTowardVolume("Hanging Leg Raise"))
+        assertEquals(false, VolumeCalculator.countsBodyweightTowardVolume("Ab Wheel Rollout"))
+        assertEquals(false, VolumeCalculator.countsBodyweightTowardVolume("Bench Dips"))
+        assertEquals(false, VolumeCalculator.countsBodyweightTowardVolume("Assisted Pull-ups"))
+
+        val pureBwSet = SetWithStages(
+            set = ExerciseSetEntity(id = 10, workoutExerciseId = 10, setNumber = 1, setType = SetType.BODYWEIGHT, reps = 10),
+            stages = emptyList()
+        )
+        val weightedBwSet = SetWithStages(
+            set = ExerciseSetEntity(
+                id = 11,
+                workoutExerciseId = 11,
+                setNumber = 1,
+                setType = SetType.BODYWEIGHT,
+                additionalWeightKg = 10.0,
+                reps = 12
+            ),
+            stages = emptyList()
+        )
+
+        val pullUps = WorkoutExerciseWithSets(
+            workoutExercise = WorkoutExerciseEntity(
+                id = 10,
+                workoutId = 1,
+                exerciseId = 1,
+                exerciseNameSnapshot = "Pull-ups",
+                muscleGroupSnapshot = MuscleGroup.BACK,
+                equipmentSnapshot = EquipmentType.BODYWEIGHT,
+                loadTypeSnapshot = ExerciseLoadType.BODYWEIGHT
+            ),
+            sets = listOf(pureBwSet)
+        )
+        assertEquals(790.0, VolumeCalculator.calculateExerciseVolume(pullUps, bodyweightKg = 79.0)!!, 0.001)
+
+        val pushUps = pullUps.copy(
+            workoutExercise = pullUps.workoutExercise.copy(exerciseNameSnapshot = "Push-ups")
+        )
+        assertNull(VolumeCalculator.calculateExerciseVolume(pushUps, bodyweightKg = 79.0))
+        assertEquals("BW × 10 reps", VolumeCalculator.formatSetSummary(pureBwSet, ExerciseLoadType.BODYWEIGHT))
+
+        val backExt = WorkoutExerciseWithSets(
+            workoutExercise = WorkoutExerciseEntity(
+                id = 11,
+                workoutId = 1,
+                exerciseId = 2,
+                exerciseNameSnapshot = "45° Back Extension (Hyperextension)",
+                muscleGroupSnapshot = MuscleGroup.BACK,
+                equipmentSnapshot = EquipmentType.BODYWEIGHT,
+                loadTypeSnapshot = ExerciseLoadType.BODYWEIGHT
+            ),
+            sets = listOf(weightedBwSet)
+        )
+        // Only the 10 kg plate counts toward volume, not the 79 kg bodyweight
+        assertEquals(120.0, VolumeCalculator.calculateExerciseVolume(backExt, bodyweightKg = 79.0)!!, 0.001)
+        assertEquals("BW + 10 kg × 12 reps", VolumeCalculator.formatSetSummary(weightedBwSet, ExerciseLoadType.BODYWEIGHT))
+    }
 }

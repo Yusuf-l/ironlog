@@ -466,7 +466,7 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
                                 fontWeight = FontWeight.SemiBold
                             )
                             Text(
-                                text = "Used to calculate Bodyweight exercise volume while sets still show as BW",
+                                text = "Added to total volume only for full-BW bar/dip moves (Pull-ups, Chin-ups, Dips, Muscle-up); sets still show as BW",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = TextSecondary
                             )

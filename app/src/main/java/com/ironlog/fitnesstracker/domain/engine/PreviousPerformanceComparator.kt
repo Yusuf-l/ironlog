@@ -174,7 +174,15 @@ object PreviousPerformanceComparator {
                 result.add(PersonalRecordType.MAX_REPS)
             }
 
-            val setVol = VolumeCalculator.calculateSetVolume(setWithStages, loadType, dumbbellVolumeMode, bodyweightKg).weightedVolumeKg
+            val setVol = VolumeCalculator.calculateSetVolume(
+                setWithStages = setWithStages,
+                loadType = loadType,
+                dumbbellVolumeMode = dumbbellVolumeMode,
+                bodyweightKg = bodyweightKg,
+                includeBodyweightInVolume = VolumeCalculator.countsBodyweightTowardVolume(
+                    current.workoutExercise.exerciseNameSnapshot
+                )
+            ).weightedVolumeKg
             val prevMaxVol = byType[PersonalRecordType.MAX_SET_VOLUME]?.value
             if (setVol != null && prevMaxVol != null && setVol > prevMaxVol) {
                 result.add(PersonalRecordType.MAX_SET_VOLUME)

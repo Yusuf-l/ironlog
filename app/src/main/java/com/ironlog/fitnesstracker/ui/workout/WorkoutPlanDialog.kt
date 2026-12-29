@@ -42,6 +42,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.ironlog.fitnesstracker.data.local.entity.ExerciseEntity
+import com.ironlog.fitnesstracker.data.local.entity.MuscleGroup
 import com.ironlog.fitnesstracker.data.local.entity.WorkoutCategory
 import com.ironlog.fitnesstracker.data.local.entity.WorkoutPlanEntity
 import com.ironlog.fitnesstracker.ui.theme.CyanPrimary
@@ -49,11 +50,14 @@ import com.ironlog.fitnesstracker.ui.theme.SurfaceBorder
 import com.ironlog.fitnesstracker.ui.theme.SurfaceCard
 import com.ironlog.fitnesstracker.ui.theme.SurfaceElevated
 import com.ironlog.fitnesstracker.ui.theme.TextSecondary
+import java.util.Locale
 
 private val CUSTOM_SPLIT_PRESETS: List<Pair<String, WorkoutCategory>> = listOf(
     "Push" to WorkoutCategory.PUSH,
     "Pull" to WorkoutCategory.PULL,
     "Leg & Abs" to WorkoutCategory.LEG_ABS,
+    "Legs" to WorkoutCategory.LEG_ABS,
+    "Abs" to WorkoutCategory.LEG_ABS,
     "Chest" to WorkoutCategory.PUSH,
     "Back" to WorkoutCategory.PULL,
     "Shoulders" to WorkoutCategory.PUSH,
@@ -63,15 +67,65 @@ private val CUSTOM_SPLIT_PRESETS: List<Pair<String, WorkoutCategory>> = listOf(
     "Full Body" to WorkoutCategory.PUSH
 )
 
-private fun inferSplitCategory(label: String, fallback: WorkoutCategory): WorkoutCategory {
-    val l = label.trim().lowercase()
+internal fun inferSplitCategory(label: String, fallback: WorkoutCategory): WorkoutCategory {
+    val l = label.trim().lowercase(Locale.US).replace('ı', 'i')
     if (l.isEmpty()) return fallback
     return when {
         listOf("pull", "back", "sırt", "sirt", "bicep").any { l.contains(it) } -> WorkoutCategory.PULL
-        listOf("leg", "bacak", "abs", "karın", "karin", "lower").any { l.contains(it) } -> WorkoutCategory.LEG_ABS
+        listOf("leg", "bacak", "abs", "core", "karın", "karin", "lower").any { l.contains(it) } -> WorkoutCategory.LEG_ABS
         listOf("push", "chest", "göğüs", "gogus", "shoulder", "omuz", "tricep").any { l.contains(it) } -> WorkoutCategory.PUSH
         else -> fallback
     }
+}
+
+internal fun matchesSplitForPlan(
+    exercise: ExerciseEntity,
+    splitLabel: String,
+    fallbackCategory: WorkoutCategory
+): Boolean {
+    val l = splitLabel.trim().lowercase(Locale.US).replace('ı', 'i')
+    if (l.isEmpty() || l.contains("full body") || l.contains("fullbody") || l.contains("tüm vücut") || l.contains("tum vucut")) {
+        return false
+    }
+
+    val targetGroups = mutableSetOf<MuscleGroup>()
+    if (listOf("chest", "göğüs", "gogus").any { l.contains(it) }) targetGroups.add(MuscleGroup.CHEST)
+    if (listOf("back", "sırt", "sirt").any { l.contains(it) }) targetGroups.add(MuscleGroup.BACK)
+    if (listOf("shoulder", "delt", "omuz").any { l.contains(it) }) targetGroups.add(MuscleGroup.SHOULDERS)
+    if (l.contains("bicep")) targetGroups.add(MuscleGroup.BICEPS)
+    if (l.contains("tricep")) targetGroups.add(MuscleGroup.TRICEPS)
+    if (listOf("arm", "kol").any { l.contains(it) }) {
+        targetGroups.add(MuscleGroup.BICEPS)
+        targetGroups.add(MuscleGroup.TRICEPS)
+    }
+    if (listOf("leg", "bacak", "quad", "hamstring", "glute", "calf").any { l.contains(it) }) {
+        targetGroups.add(MuscleGroup.LEGS)
+    }
+    if (listOf("abs", "core", "karın", "karin").any { l.contains(it) }) {
+        targetGroups.add(MuscleGroup.ABS)
+    }
+    if (l.contains("lower")) {
+        targetGroups.add(MuscleGroup.LEGS)
+        targetGroups.add(MuscleGroup.ABS)
+    }
+    if (l.contains("upper")) {
+        targetGroups.addAll(
+            listOf(
+                MuscleGroup.CHEST,
+                MuscleGroup.BACK,
+                MuscleGroup.SHOULDERS,
+                MuscleGroup.BICEPS,
+                MuscleGroup.TRICEPS
+            )
+        )
+    }
+
+    if (targetGroups.isNotEmpty()) {
+        return exercise.muscleGroup in targetGroups
+    }
+
+    val resolvedCategory = inferSplitCategory(l, fallbackCategory)
+    return exercise.category == resolvedCategory
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -97,13 +151,19 @@ fun WorkoutPlanEditorDialog(
 
     val exById = remember(exercises) { exercises.associateBy { it.id } }
     val filtered = remember(exercises, query) {
-        if (query.isBlank()) exercises
+        val base = if (query.isBlank()) exercises
         else exercises.filter {
             it.name.contains(query, ignoreCase = true) ||
+                it.muscleGroup.displayName.contains(query, ignoreCase = true) ||
                 it.equipment.displayName.contains(query, ignoreCase = true) ||
                 it.category.displayName.contains(query, ignoreCase = true)
         }
+        base.sortedBy { it.name.lowercase(Locale.US) }
     }
+    val (matchingExercises, otherExercises) = remember(filtered, splitLabel, category) {
+        filtered.partition { matchesSplitForPlan(it, splitLabel, category) }
+    }
+    val activeSplitHeader = splitLabel.trim().ifEmpty { category.displayName }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -246,42 +306,47 @@ fun WorkoutPlanEditorDialog(
                     )
                 }
 
-                items(filtered, key = { it.id }) { ex ->
-                    val picked = ex.id in selectedIds
-                    Surface(
-                        shape = RoundedCornerShape(10.dp),
-                        color = if (picked) CyanPrimary.copy(alpha = 0.14f) else SurfaceCard,
-                        border = BorderStroke(
-                            1.dp,
-                            if (picked) CyanPrimary.copy(alpha = 0.6f) else SurfaceBorder
-                        ),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable {
-                                selectedIds = if (picked) selectedIds - ex.id else selectedIds + ex.id
+                if (matchingExercises.isNotEmpty()) {
+                    item(key = "header-matching") {
+                        Text(
+                            text = "$activeSplitHeader Exercises (${matchingExercises.size})",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = CyanPrimary,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(top = 2.dp)
+                        )
+                    }
+                    items(matchingExercises, key = { it.id }) { ex ->
+                        PlanExercisePickerRow(
+                            ex = ex,
+                            picked = ex.id in selectedIds,
+                            onToggle = {
+                                selectedIds = if (ex.id in selectedIds) selectedIds - ex.id else selectedIds + ex.id
                             }
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = ex.name,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    fontWeight = FontWeight.SemiBold
-                                )
-                                Text(
-                                    text = "${ex.category.displayName} • ${ex.equipment.displayName}",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = TextSecondary
-                                )
-                            }
-                            if (picked) {
-                                Icon(Icons.Default.Check, contentDescription = "Selected", tint = CyanPrimary)
-                            }
+                        )
+                    }
+                }
+
+                if (otherExercises.isNotEmpty()) {
+                    if (matchingExercises.isNotEmpty()) {
+                        item(key = "header-other") {
+                            Text(
+                                text = "Other Exercises (${otherExercises.size})",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = TextSecondary,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.padding(top = 6.dp)
+                            )
                         }
+                    }
+                    items(otherExercises, key = { it.id }) { ex ->
+                        PlanExercisePickerRow(
+                            ex = ex,
+                            picked = ex.id in selectedIds,
+                            onToggle = {
+                                selectedIds = if (ex.id in selectedIds) selectedIds - ex.id else selectedIds + ex.id
+                            }
+                        )
                     }
                 }
 
@@ -322,4 +387,45 @@ fun WorkoutPlanEditorDialog(
             TextButton(onClick = onDismiss) { Text("Cancel") }
         }
     )
+}
+
+@Composable
+private fun PlanExercisePickerRow(
+    ex: ExerciseEntity,
+    picked: Boolean,
+    onToggle: () -> Unit
+) {
+    Surface(
+        shape = RoundedCornerShape(10.dp),
+        color = if (picked) CyanPrimary.copy(alpha = 0.14f) else SurfaceCard,
+        border = BorderStroke(
+            1.dp,
+            if (picked) CyanPrimary.copy(alpha = 0.6f) else SurfaceBorder
+        ),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onToggle)
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = ex.name,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Text(
+                    text = "${ex.muscleGroup.displayName} • ${ex.category.displayName} • ${ex.equipment.displayName}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = TextSecondary
+                )
+            }
+            if (picked) {
+                Icon(Icons.Default.Check, contentDescription = "Selected", tint = CyanPrimary)
+            }
+        }
+    }
 }

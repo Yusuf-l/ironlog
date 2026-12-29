@@ -400,6 +400,66 @@ object ExerciseMuscleCatalog {
             loadType = ExerciseLoadType.BODYWEIGHT
         ),
         BuiltInExerciseSpec(
+            name = "Hanging Knee Raise",
+            muscleGroup = MuscleGroup.ABS,
+            primaryMuscles = listOf(LOWER_ABS),
+            secondaryMuscles = listOf(UPPER_ABS, OBLIQUES_CORE, FOREARMS),
+            equipment = EquipmentType.BODYWEIGHT,
+            category = WorkoutCategory.LEG_ABS,
+            loadType = ExerciseLoadType.BODYWEIGHT,
+            notes = "Hanging bent-knee raise with posterior pelvic tilt"
+        ),
+        BuiltInExerciseSpec(
+            name = "Hanging Oblique Knee Raise",
+            muscleGroup = MuscleGroup.ABS,
+            primaryMuscles = listOf(OBLIQUES_CORE, LOWER_ABS),
+            secondaryMuscles = listOf(UPPER_ABS, FOREARMS),
+            equipment = EquipmentType.BODYWEIGHT,
+            category = WorkoutCategory.LEG_ABS,
+            loadType = ExerciseLoadType.BODYWEIGHT,
+            notes = "Alternating angled knee raise to target obliques & lower abs"
+        ),
+        BuiltInExerciseSpec(
+            name = "Decline Crunch",
+            muscleGroup = MuscleGroup.ABS,
+            primaryMuscles = listOf(UPPER_ABS),
+            secondaryMuscles = listOf(LOWER_ABS, OBLIQUES_CORE),
+            equipment = EquipmentType.BODYWEIGHT,
+            category = WorkoutCategory.LEG_ABS,
+            loadType = ExerciseLoadType.BODYWEIGHT,
+            notes = "Decline ab bench crunch; hold plate via BW + extra kg"
+        ),
+        BuiltInExerciseSpec(
+            name = "Incline Reverse Crunch",
+            muscleGroup = MuscleGroup.ABS,
+            primaryMuscles = listOf(LOWER_ABS),
+            secondaryMuscles = listOf(UPPER_ABS, OBLIQUES_CORE),
+            equipment = EquipmentType.BODYWEIGHT,
+            category = WorkoutCategory.LEG_ABS,
+            loadType = ExerciseLoadType.BODYWEIGHT,
+            notes = "Lying head-up on decline bench holding top handle; curl pelvis off bench"
+        ),
+        BuiltInExerciseSpec(
+            name = "Dragon Flag",
+            muscleGroup = MuscleGroup.ABS,
+            primaryMuscles = listOf(UPPER_ABS, LOWER_ABS, OBLIQUES_CORE),
+            secondaryMuscles = listOf(LATS, LOWER_BACK),
+            equipment = EquipmentType.BODYWEIGHT,
+            category = WorkoutCategory.LEG_ABS,
+            loadType = ExerciseLoadType.BODYWEIGHT,
+            notes = "Bench dragon flag or tucked progression"
+        ),
+        BuiltInExerciseSpec(
+            name = "Hollow Body Hold",
+            muscleGroup = MuscleGroup.ABS,
+            primaryMuscles = listOf(UPPER_ABS, LOWER_ABS, OBLIQUES_CORE),
+            secondaryMuscles = emptyList(),
+            equipment = EquipmentType.BODYWEIGHT,
+            category = WorkoutCategory.LEG_ABS,
+            loadType = ExerciseLoadType.BODYWEIGHT,
+            notes = "Mat hollow body isometric hold; log duration in seconds in reps field"
+        ),
+        BuiltInExerciseSpec(
             name = "Cable Crunch",
             muscleGroup = MuscleGroup.ABS,
             primaryMuscles = listOf(UPPER_ABS),

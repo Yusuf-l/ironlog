@@ -168,6 +168,12 @@ class VolumeCalculatorTest {
         assertEquals(false, VolumeCalculator.countsBodyweightTowardVolume("45° Back Extension (Hyperextension)"))
         assertEquals(false, VolumeCalculator.countsBodyweightTowardVolume("Hanging Leg Raise"))
         assertEquals(false, VolumeCalculator.countsBodyweightTowardVolume("Ab Wheel Rollout"))
+        assertEquals(false, VolumeCalculator.countsBodyweightTowardVolume("Decline Crunch"))
+        assertEquals(false, VolumeCalculator.countsBodyweightTowardVolume("Incline Reverse Crunch"))
+        assertEquals(false, VolumeCalculator.countsBodyweightTowardVolume("Dragon Flag"))
+        assertEquals(false, VolumeCalculator.countsBodyweightTowardVolume("Hanging Knee Raise"))
+        assertEquals(false, VolumeCalculator.countsBodyweightTowardVolume("Hanging Oblique Knee Raise"))
+        assertEquals(false, VolumeCalculator.countsBodyweightTowardVolume("Hollow Body Hold"))
         assertEquals(false, VolumeCalculator.countsBodyweightTowardVolume("Bench Dips"))
         assertEquals(false, VolumeCalculator.countsBodyweightTowardVolume("Assisted Pull-ups"))
 

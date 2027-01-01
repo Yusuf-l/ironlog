@@ -1,5 +1,7 @@
 package com.ironlog.fitnesstracker.domain.engine
 
+import com.ironlog.fitnesstracker.data.local.entity.CardioDistanceUnit
+import com.ironlog.fitnesstracker.data.local.entity.CardioSpeedUnit
 import com.ironlog.fitnesstracker.data.local.entity.DumbbellVolumeMode
 import com.ironlog.fitnesstracker.data.local.entity.ExerciseLoadType
 import com.ironlog.fitnesstracker.data.local.entity.SetType
@@ -7,6 +9,7 @@ import com.ironlog.fitnesstracker.data.local.entity.WorkoutCategory
 import com.ironlog.fitnesstracker.data.local.relation.SetWithStages
 import com.ironlog.fitnesstracker.data.local.relation.WorkoutExerciseWithSets
 import com.ironlog.fitnesstracker.data.local.relation.WorkoutWithExercises
+import com.ironlog.fitnesstracker.data.repository.CardioUnitState
 import java.util.Locale
 
 enum class CardioExerciseType {
@@ -313,7 +316,9 @@ object VolumeCalculator {
         setWithStages: SetWithStages,
         loadType: ExerciseLoadType,
         isTimed: Boolean = false,
-        cardioType: CardioExerciseType = CardioExerciseType.NONE
+        cardioType: CardioExerciseType = CardioExerciseType.NONE,
+        speedUnit: CardioSpeedUnit = CardioUnitState.speedUnit,
+        distanceUnit: CardioDistanceUnit = CardioUnitState.distanceUnit
     ): String {
         val set = setWithStages.set
         val hasCardioFields = set.durationSeconds != null ||
@@ -327,9 +332,13 @@ object VolumeCalculator {
                     set.durationSeconds?.takeIf { it > 0 }?.let { add(formatDuration(it)) }
                 } else {
                     set.durationSeconds?.takeIf { it > 0 }?.let { add(formatDuration(it)) }
-                    set.speedKmh?.takeIf { it > 0.0 }?.let { add("${formatWeight(it)} km/h") }
+                    set.speedKmh?.takeIf { it > 0.0 }?.let {
+                        add("${formatWeight(speedUnit.fromKmh(it))} ${speedUnit.label}")
+                    }
                     set.inclinePercent?.takeIf { it > 0.0 }?.let { add("${formatWeight(it)}% incl") }
-                    set.distanceKm?.takeIf { it > 0.0 }?.let { add("${formatWeight(it)} km") }
+                    set.distanceKm?.takeIf { it > 0.0 }?.let {
+                        add("${formatWeight(distanceUnit.fromKm(it))} ${distanceUnit.label}")
+                    }
                     set.reps?.takeIf { it > 0 }?.let { add("$it reps") }
                 }
             }

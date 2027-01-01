@@ -9,6 +9,8 @@ import com.ironlog.fitnesstracker.data.export.BackupPreviewSummary
 import com.ironlog.fitnesstracker.data.export.ExportDateRange
 import com.ironlog.fitnesstracker.data.export.IronLogBackupPayload
 import com.ironlog.fitnesstracker.data.export.PdfReportPeriod
+import com.ironlog.fitnesstracker.data.local.entity.CardioDistanceUnit
+import com.ironlog.fitnesstracker.data.local.entity.CardioSpeedUnit
 import com.ironlog.fitnesstracker.data.local.entity.DumbbellVolumeMode
 import com.ironlog.fitnesstracker.data.local.entity.EquipmentType
 import com.ironlog.fitnesstracker.data.local.entity.ExerciseEntity
@@ -68,6 +70,8 @@ data class AppUpdateUiState(
 data class SettingsUiState(
     val settings: UserSettingsEntity = UserSettingsEntity(),
     val appTheme: AppThemePreset = AppThemePreset.MIDNIGHT,
+    val cardioSpeedUnit: CardioSpeedUnit = CardioSpeedUnit.KMH,
+    val cardioDistanceUnit: CardioDistanceUnit = CardioDistanceUnit.KM,
     val exercises: List<ExerciseEntity> = emptyList(),
     val exportPreset: ExportRangePreset = ExportRangePreset.ALL_TIME,
     val pdfPeriod: PdfReportPeriod = PdfReportPeriod.MONTHLY,
@@ -97,17 +101,25 @@ class SettingsViewModel @Inject constructor(
 
     private var downloadJob: Job? = null
 
+    private val cardioUnitsFlow = combine(
+        settingsRepository.observeCardioSpeedUnit(),
+        settingsRepository.observeCardioDistanceUnit()
+    ) { speed, dist -> speed to dist }
+
     private val auxSettingsFlow = combine(
         settingsRepository.observeAppTheme(),
+        cardioUnitsFlow,
         exportPreset,
         pdfPeriod,
         isBusy
-    ) { theme, preset, pdf, busy ->
-        AuxSettings(theme, preset, pdf, busy)
+    ) { theme, units, preset, pdf, busy ->
+        AuxSettings(theme, units.first, units.second, preset, pdf, busy)
     }
 
     private data class AuxSettings(
         val theme: AppThemePreset,
+        val speedUnit: CardioSpeedUnit,
+        val distanceUnit: CardioDistanceUnit,
         val preset: ExportRangePreset,
         val pdf: PdfReportPeriod,
         val busy: Boolean
@@ -127,6 +139,8 @@ class SettingsViewModel @Inject constructor(
         SettingsUiState(
             settings = arr[0] as UserSettingsEntity,
             appTheme = aux.theme,
+            cardioSpeedUnit = aux.speedUnit,
+            cardioDistanceUnit = aux.distanceUnit,
             exercises = arr[1] as List<ExerciseEntity>,
             exportPreset = aux.preset,
             pdfPeriod = aux.pdf,
@@ -141,6 +155,16 @@ class SettingsViewModel @Inject constructor(
         started = SharingStarted.WhileSubscribed(5_000),
         initialValue = SettingsUiState()
     )
+
+    fun setCardioSpeedUnit(unit: CardioSpeedUnit) {
+        settingsRepository.updateCardioSpeedUnit(unit)
+        snackbarMessage.value = "Speed unit set to ${unit.label}"
+    }
+
+    fun setCardioDistanceUnit(unit: CardioDistanceUnit) {
+        settingsRepository.updateCardioDistanceUnit(unit)
+        snackbarMessage.value = "Distance unit set to ${unit.label}"
+    }
 
     // === Manual GitHub Releases Update Flow (Zero background network) ===
     fun checkForUpdates() {

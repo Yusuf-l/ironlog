@@ -523,6 +523,51 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
 
                     HorizontalDivider(modifier = Modifier.padding(vertical = 10.dp), color = SurfaceBorder)
                     Text(
+                        text = "Cardio Units",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = "Choose speed and distance display units for Cardio sessions",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = TextSecondary
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(
+                        text = "Speed Unit",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = TextSecondary
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        com.ironlog.fitnesstracker.data.local.entity.CardioSpeedUnit.entries.forEach { unit ->
+                            FilterChip(
+                                selected = state.cardioSpeedUnit == unit,
+                                onClick = { viewModel.setCardioSpeedUnit(unit) },
+                                label = { Text(unit.label) }
+                            )
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        text = "Distance Unit",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = TextSecondary
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        com.ironlog.fitnesstracker.data.local.entity.CardioDistanceUnit.entries.forEach { unit ->
+                            FilterChip(
+                                selected = state.cardioDistanceUnit == unit,
+                                onClick = { viewModel.setCardioDistanceUnit(unit) },
+                                label = { Text(unit.label) }
+                            )
+                        }
+                    }
+
+                    HorizontalDivider(modifier = Modifier.padding(vertical = 10.dp), color = SurfaceBorder)
+                    Text(
                         text = "App Theme",
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.SemiBold

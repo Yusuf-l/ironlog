@@ -137,6 +137,55 @@ enum class DumbbellVolumeMode(val displayName: String) {
     DOUBLE_PER_DUMBBELL("Double Single-Dumbbell Weight (2 x 17.5 x reps)")
 }
 
+@Serializable
+enum class CardioSpeedUnit(val label: String, val step: Double) {
+    KMH("km/h", 0.5),
+    MPH("mph", 0.5),
+    MS("m/s", 0.5);
+
+    fun fromKmh(kmh: Double): Double = when (this) {
+        KMH -> kmh
+        MPH -> kmh / KM_PER_MILE
+        MS -> kmh / 3.6
+    }
+
+    fun toKmh(value: Double): Double = when (this) {
+        KMH -> value
+        MPH -> value * KM_PER_MILE
+        MS -> value * 3.6
+    }
+
+    companion object {
+        const val KM_PER_MILE = 1.609344
+        fun fromKey(key: String?): CardioSpeedUnit =
+            entries.firstOrNull { it.name == key } ?: KMH
+    }
+}
+
+@Serializable
+enum class CardioDistanceUnit(val label: String, val step: Double) {
+    KM("km", 0.5),
+    M("m", 100.0),
+    MI("mi", 0.5);
+
+    fun fromKm(km: Double): Double = when (this) {
+        KM -> km
+        M -> km * 1000.0
+        MI -> km / CardioSpeedUnit.KM_PER_MILE
+    }
+
+    fun toKm(value: Double): Double = when (this) {
+        KM -> value
+        M -> value / 1000.0
+        MI -> value * CardioSpeedUnit.KM_PER_MILE
+    }
+
+    companion object {
+        fun fromKey(key: String?): CardioDistanceUnit =
+            entries.firstOrNull { it.name == key } ?: KM
+    }
+}
+
 enum class TimeRangeFilter(val label: String, val months: Long?) {
     LAST_MONTH("1M", 1),
     LAST_3_MONTHS("3M", 3),

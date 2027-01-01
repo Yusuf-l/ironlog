@@ -64,6 +64,7 @@ import com.ironlog.fitnesstracker.data.local.entity.SetType
 import com.ironlog.fitnesstracker.data.local.entity.WorkoutCategory
 import com.ironlog.fitnesstracker.data.local.relation.SetWithStages
 import com.ironlog.fitnesstracker.data.local.relation.WorkoutExerciseWithSets
+import com.ironlog.fitnesstracker.data.repository.CardioUnitState
 import com.ironlog.fitnesstracker.data.repository.DropStageDraft
 import com.ironlog.fitnesstracker.domain.engine.CardioExerciseType
 import com.ironlog.fitnesstracker.domain.engine.VolumeCalculator
@@ -1138,6 +1139,8 @@ private fun CardioQuickSetRow(
     onDelete: () -> Unit
 ) {
     val set = setWithStages.set
+    val speedUnit = CardioUnitState.speedUnit
+    val distanceUnit = CardioUnitState.distanceUnit
     var showMenu by remember { mutableStateOf(false) }
 
     Surface(
@@ -1253,6 +1256,8 @@ private fun CardioQuickSetRow(
                 }
                 CardioExerciseType.OUTDOOR_RUNNING -> {
                     val mins = set.durationSeconds?.let { it / 60.0 }
+                    val displaySpeed = set.speedKmh?.let { speedUnit.fromKmh(it) }
+                    val displayDist = set.distanceKm?.let { distanceUnit.fromKm(it) }
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -1272,15 +1277,27 @@ private fun CardioQuickSetRow(
                             modifier = Modifier.weight(1f)
                         )
                         QuickStepperBox(
-                            valueText = set.speedKmh?.let { VolumeCalculator.formatWeight(it) } ?: "—",
-                            unitLabel = "km/h",
+                            valueText = displaySpeed?.let { VolumeCalculator.formatWeight(it) } ?: "—",
+                            unitLabel = speedUnit.label,
                             onDecrement = {
-                                val next = ((set.speedKmh ?: 0.0) - 0.5).coerceAtLeast(0.0)
-                                onUpdate(set.durationSeconds, next.takeIf { it > 0.0 }, set.inclinePercent, set.distanceKm, set.reps)
+                                val nextDisp = ((displaySpeed ?: 0.0) - speedUnit.step).coerceAtLeast(0.0)
+                                onUpdate(
+                                    set.durationSeconds,
+                                    nextDisp.takeIf { it > 0.0 }?.let { speedUnit.toKmh(it) },
+                                    set.inclinePercent,
+                                    set.distanceKm,
+                                    set.reps
+                                )
                             },
                             onIncrement = {
-                                val next = (set.speedKmh ?: 0.0) + 0.5
-                                onUpdate(set.durationSeconds, next, set.inclinePercent, set.distanceKm, set.reps)
+                                val nextDisp = (displaySpeed ?: 0.0) + speedUnit.step
+                                onUpdate(
+                                    set.durationSeconds,
+                                    speedUnit.toKmh(nextDisp),
+                                    set.inclinePercent,
+                                    set.distanceKm,
+                                    set.reps
+                                )
                             },
                             onTapValue = onOpenDirectEditor,
                             modifier = Modifier.weight(1f)
@@ -1288,23 +1305,36 @@ private fun CardioQuickSetRow(
                     }
                     Spacer(modifier = Modifier.height(6.dp))
                     QuickStepperBox(
-                        valueText = set.distanceKm?.let { VolumeCalculator.formatWeight(it) } ?: "—",
-                        unitLabel = "km (distance)",
+                        valueText = displayDist?.let { VolumeCalculator.formatWeight(it) } ?: "—",
+                        unitLabel = "${distanceUnit.label} (distance)",
                         onDecrement = {
-                            val next = ((set.distanceKm ?: 0.0) - 0.5).coerceAtLeast(0.0)
-                            onUpdate(set.durationSeconds, set.speedKmh, set.inclinePercent, next.takeIf { it > 0.0 }, set.reps)
+                            val nextDisp = ((displayDist ?: 0.0) - distanceUnit.step).coerceAtLeast(0.0)
+                            onUpdate(
+                                set.durationSeconds,
+                                set.speedKmh,
+                                set.inclinePercent,
+                                nextDisp.takeIf { it > 0.0 }?.let { distanceUnit.toKm(it) },
+                                set.reps
+                            )
                         },
                         onIncrement = {
-                            val next = (set.distanceKm ?: 0.0) + 0.5
-                            onUpdate(set.durationSeconds, set.speedKmh, set.inclinePercent, next, set.reps)
+                            val nextDisp = (displayDist ?: 0.0) + distanceUnit.step
+                            onUpdate(
+                                set.durationSeconds,
+                                set.speedKmh,
+                                set.inclinePercent,
+                                distanceUnit.toKm(nextDisp),
+                                set.reps
+                            )
                         },
                         onTapValue = onOpenDirectEditor,
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
                 else -> {
-                    // INDOOR_RUNNING & GENERAL_CARDIO: Time (min), Speed (km/h), Incline (%)
+                    // INDOOR_RUNNING & GENERAL_CARDIO: Time (min), Speed (configured unit), Incline (%)
                     val mins = set.durationSeconds?.let { it / 60.0 }
+                    val displaySpeed = set.speedKmh?.let { speedUnit.fromKmh(it) }
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -1324,15 +1354,27 @@ private fun CardioQuickSetRow(
                             modifier = Modifier.weight(1f)
                         )
                         QuickStepperBox(
-                            valueText = set.speedKmh?.let { VolumeCalculator.formatWeight(it) } ?: "—",
-                            unitLabel = "km/h",
+                            valueText = displaySpeed?.let { VolumeCalculator.formatWeight(it) } ?: "—",
+                            unitLabel = speedUnit.label,
                             onDecrement = {
-                                val next = ((set.speedKmh ?: 0.0) - 0.5).coerceAtLeast(0.0)
-                                onUpdate(set.durationSeconds, next.takeIf { it > 0.0 }, set.inclinePercent, set.distanceKm, set.reps)
+                                val nextDisp = ((displaySpeed ?: 0.0) - speedUnit.step).coerceAtLeast(0.0)
+                                onUpdate(
+                                    set.durationSeconds,
+                                    nextDisp.takeIf { it > 0.0 }?.let { speedUnit.toKmh(it) },
+                                    set.inclinePercent,
+                                    set.distanceKm,
+                                    set.reps
+                                )
                             },
                             onIncrement = {
-                                val next = (set.speedKmh ?: 0.0) + 0.5
-                                onUpdate(set.durationSeconds, next, set.inclinePercent, set.distanceKm, set.reps)
+                                val nextDisp = (displaySpeed ?: 0.0) + speedUnit.step
+                                onUpdate(
+                                    set.durationSeconds,
+                                    speedUnit.toKmh(nextDisp),
+                                    set.inclinePercent,
+                                    set.distanceKm,
+                                    set.reps
+                                )
                             },
                             onTapValue = onOpenDirectEditor,
                             modifier = Modifier.weight(1f)
@@ -1372,6 +1414,8 @@ private fun DirectCardioSetDialog(
     onDismiss: () -> Unit
 ) {
     val set = setWithStages.set
+    val speedUnit = CardioUnitState.speedUnit
+    val distanceUnit = CardioUnitState.distanceUnit
     val isJumpRope = cardioType == CardioExerciseType.JUMP_ROPE
     var timeText by remember {
         mutableStateOf(
@@ -1379,9 +1423,13 @@ private fun DirectCardioSetDialog(
             else set.durationSeconds?.let { VolumeCalculator.formatWeight(it / 60.0) }.orEmpty()
         )
     }
-    var speedText by remember { mutableStateOf(set.speedKmh?.let { VolumeCalculator.formatWeight(it) }.orEmpty()) }
+    var speedText by remember {
+        mutableStateOf(set.speedKmh?.let { VolumeCalculator.formatWeight(speedUnit.fromKmh(it)) }.orEmpty())
+    }
     var inclineText by remember { mutableStateOf(set.inclinePercent?.let { VolumeCalculator.formatWeight(it) }.orEmpty()) }
-    var distanceText by remember { mutableStateOf(set.distanceKm?.let { VolumeCalculator.formatWeight(it) }.orEmpty()) }
+    var distanceText by remember {
+        mutableStateOf(set.distanceKm?.let { VolumeCalculator.formatWeight(distanceUnit.fromKm(it)) }.orEmpty())
+    }
     var repsText by remember { mutableStateOf(set.reps?.toString().orEmpty()) }
     var notes by remember { mutableStateOf(set.notes) }
 
@@ -1419,7 +1467,7 @@ private fun DirectCardioSetDialog(
                     OutlinedTextField(
                         value = speedText,
                         onValueChange = { speedText = it },
-                        label = { Text("Speed (km/h)") },
+                        label = { Text("Speed (${speedUnit.label})") },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         modifier = Modifier.fillMaxWidth()
@@ -1428,7 +1476,7 @@ private fun DirectCardioSetDialog(
                         OutlinedTextField(
                             value = distanceText,
                             onValueChange = { distanceText = it },
-                            label = { Text("Distance (km, optional)") },
+                            label = { Text("Distance (${distanceUnit.label}, optional)") },
                             singleLine = true,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                             modifier = Modifier.fillMaxWidth()
@@ -1471,9 +1519,9 @@ private fun DirectCardioSetDialog(
                     } else {
                         timeText.replace(',', '.').toDoubleOrNull()?.takeIf { it > 0.0 }?.let { kotlin.math.round(it * 60.0).toInt() }
                     }
-                    val speed = speedText.replace(',', '.').toDoubleOrNull()?.takeIf { it > 0.0 }
+                    val speed = speedText.replace(',', '.').toDoubleOrNull()?.takeIf { it > 0.0 }?.let { speedUnit.toKmh(it) }
                     val incline = inclineText.replace(',', '.').toDoubleOrNull()?.takeIf { it >= 0.0 }
-                    val dist = distanceText.replace(',', '.').toDoubleOrNull()?.takeIf { it > 0.0 }
+                    val dist = distanceText.replace(',', '.').toDoubleOrNull()?.takeIf { it > 0.0 }?.let { distanceUnit.toKm(it) }
                     val reps = repsText.toIntOrNull()?.takeIf { it > 0 }
                     onSave(durSec, speed, incline, dist, reps, notes.trim())
                 }

@@ -423,4 +423,52 @@ class VolumeCalculatorTest {
         val resolved = WorkoutCycleResolver.resolve(listOf(pushW, cardioW))
         assertEquals(com.ironlog.fitnesstracker.data.local.entity.WorkoutCategory.PULL, resolved.nextRecommendedCategory)
     }
+
+    @Test
+    fun cardioUnits_convertSpeedAndDistanceCleanlyBetweenMetricAndImperial() {
+        val speedKmh = 16.09344 // exact 10 mph
+        val distKm = 1.609344 // exact 1 mi = 1609.344 m
+        val set = SetWithStages(
+            set = ExerciseSetEntity(
+                id = 50,
+                workoutExerciseId = 50,
+                setNumber = 1,
+                durationSeconds = 30 * 60,
+                speedKmh = speedKmh,
+                distanceKm = distKm
+            ),
+            stages = emptyList()
+        )
+        assertEquals(
+            "30 min · 10 mph · 1 mi",
+            VolumeCalculator.formatSetSummary(
+                set,
+                ExerciseLoadType.BODYWEIGHT,
+                cardioType = CardioExerciseType.OUTDOOR_RUNNING,
+                speedUnit = com.ironlog.fitnesstracker.data.local.entity.CardioSpeedUnit.MPH,
+                distanceUnit = com.ironlog.fitnesstracker.data.local.entity.CardioDistanceUnit.MI
+            )
+        )
+        val msSet = SetWithStages(
+            set = ExerciseSetEntity(
+                id = 51,
+                workoutExerciseId = 51,
+                setNumber = 1,
+                durationSeconds = 10 * 60,
+                speedKmh = 10.8, // exact 3 m/s
+                distanceKm = 1.8 // exact 1800 m
+            ),
+            stages = emptyList()
+        )
+        assertEquals(
+            "10 min · 3 m/s · 1800 m",
+            VolumeCalculator.formatSetSummary(
+                msSet,
+                ExerciseLoadType.BODYWEIGHT,
+                cardioType = CardioExerciseType.OUTDOOR_RUNNING,
+                speedUnit = com.ironlog.fitnesstracker.data.local.entity.CardioSpeedUnit.MS,
+                distanceUnit = com.ironlog.fitnesstracker.data.local.entity.CardioDistanceUnit.M
+            )
+        )
+    }
 }

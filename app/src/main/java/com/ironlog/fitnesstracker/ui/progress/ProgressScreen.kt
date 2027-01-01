@@ -299,10 +299,12 @@ fun ProgressScreen(viewModel: ProgressViewModel) {
                                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                                     verticalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
+                                    val isTimedEx = VolumeCalculator.isTimedHoldExercise(exName)
                                     records.sortedBy { it.recordType.ordinal }.forEach { pr ->
                                         val valStr = when (pr.recordType) {
                                             PersonalRecordType.MAX_WEIGHT -> "${VolumeCalculator.formatWeight(pr.value)} kg"
-                                            PersonalRecordType.MAX_REPS -> "${pr.value.toInt()} reps"
+                                            PersonalRecordType.MAX_REPS ->
+                                                if (isTimedEx) "${pr.value.toInt()}s" else "${pr.value.toInt()} reps"
                                             PersonalRecordType.MAX_SET_VOLUME -> "${VolumeCalculator.formatWeight(pr.value)} kg"
                                             PersonalRecordType.ESTIMATED_1RM -> "${VolumeCalculator.formatWeight(pr.value)} kg"
                                         }

@@ -157,9 +157,11 @@ object PersonalRecordEngine {
             if (updated.workoutId != targetWorkoutId) continue
             val prev = prevMap[updated.exerciseId to updated.recordType]
             if (prev == null || updated.value > prev.value + 1e-6) {
+                val isTimed = VolumeCalculator.isTimedHoldExercise(updated.exerciseNameSnapshot)
                 val unit = when (updated.recordType) {
                     PersonalRecordType.MAX_WEIGHT -> "${VolumeCalculator.formatWeight(updated.value)} kg"
-                    PersonalRecordType.MAX_REPS -> "${updated.value.toInt()} reps"
+                    PersonalRecordType.MAX_REPS ->
+                        if (isTimed) "${updated.value.toInt()}s" else "${updated.value.toInt()} reps"
                     PersonalRecordType.MAX_SET_VOLUME -> "${VolumeCalculator.formatWeight(updated.value)} kg vol"
                     PersonalRecordType.ESTIMATED_1RM -> "${VolumeCalculator.formatWeight(updated.value)} kg 1RM"
                 }

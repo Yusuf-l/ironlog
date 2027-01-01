@@ -490,9 +490,11 @@ fun HomeScreen(
                                     )
                                 }
                             }
+                            val isTimedPr = VolumeCalculator.isTimedHoldExercise(pr.exerciseNameSnapshot)
                             val formattedValue = when (pr.recordType) {
                                 PersonalRecordType.MAX_WEIGHT -> "${VolumeCalculator.formatWeight(pr.value)} kg"
-                                PersonalRecordType.MAX_REPS -> "${pr.value.toInt()} reps"
+                                PersonalRecordType.MAX_REPS ->
+                                    if (isTimedPr) "${pr.value.toInt()}s" else "${pr.value.toInt()} reps"
                                 PersonalRecordType.MAX_SET_VOLUME -> "${VolumeCalculator.formatWeight(pr.value)} kg"
                                 PersonalRecordType.ESTIMATED_1RM -> "${VolumeCalculator.formatWeight(pr.value)} kg"
                             }

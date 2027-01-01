@@ -121,6 +121,8 @@ fun ExerciseLogCard(
 ) {
     val we = workoutExercise.workoutExercise
     val loadType = we.loadTypeSnapshot
+    val isBwExercise = loadType == ExerciseLoadType.BODYWEIGHT
+    val isTimed = VolumeCalculator.isTimedHoldExercise(we.exerciseNameSnapshot)
     var showMenu by remember { mutableStateOf(false) }
     var showNotesDialog by remember { mutableStateOf(false) }
     var editingDropSet by remember { mutableStateOf<SetWithStages?>(null) }
@@ -130,6 +132,8 @@ fun ExerciseLogCard(
         DropSetEditorDialog(
             setWithStages = dropTarget,
             weightStepKg = weightIncrementKg,
+            isBodyweight = isBwExercise || dropTarget.set.setType == SetType.BODYWEIGHT,
+            isTimed = isTimed,
             onSave = { stages, notes ->
                 onSaveDropSetStages(dropTarget.set.id, stages, notes)
                 editingDropSet = null
@@ -142,6 +146,7 @@ fun ExerciseLogCard(
         DirectSetInputDialog(
             setWithStages = directTarget,
             loadType = loadType,
+            isTimed = isTimed,
             onSave = { w, addW, r, approx, notes ->
                 onUpdateNormalSet(
                     directTarget.set.id,
@@ -354,7 +359,7 @@ fun ExerciseLogCard(
 
             // 2. ESSENTIAL FEATURE: Previous Performance Panel right above current sets
             Spacer(modifier = Modifier.height(10.dp))
-            PreviousPerformancePanel(comparison = comparison)
+            PreviousPerformancePanel(comparison = comparison, isTimed = isTimed)
 
             // 3. Sets Area
             Spacer(modifier = Modifier.height(10.dp))
@@ -390,6 +395,7 @@ fun ExerciseLogCard(
                         QuickSetRow(
                             setWithStages = setWithStages,
                             loadType = loadType,
+                            isTimed = isTimed,
                             weightStepKg = weightIncrementKg,
                             setComparison = compBySetNum[setWithStages.set.setNumber],
                             canMoveUp = idx > 0,
@@ -488,6 +494,7 @@ fun ExerciseLogCard(
 @Composable
 fun PreviousPerformancePanel(
     comparison: ExerciseComparison?,
+    isTimed: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     Surface(
@@ -554,7 +561,7 @@ fun PreviousPerformancePanel(
                                 color = if (positive) EmeraldContainer else CoralContainer
                             ) {
                                 Text(
-                                    text = "$sign$repsDelta reps vs last",
+                                    text = if (isTimed) "${sign}${repsDelta}s vs last" else "$sign$repsDelta reps vs last",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = if (positive) EmeraldPositive else CoralNegative,
                                     fontWeight = FontWeight.Bold,
@@ -621,7 +628,11 @@ fun PreviousPerformancePanel(
                                 )
                                 Spacer(modifier = Modifier.width(4.dp))
                                 Text(
-                                    text = "NEW ${prType.displayName.uppercase(Locale.US)}",
+                                    text = if (isTimed && prType == com.ironlog.fitnesstracker.data.local.entity.PersonalRecordType.MAX_REPS) {
+                                        "NEW MAX HOLD"
+                                    } else {
+                                        "NEW ${prType.displayName.uppercase(Locale.US)}"
+                                    },
                                     style = MaterialTheme.typography.labelSmall,
                                     color = GoldPr,
                                     fontWeight = FontWeight.Bold
@@ -639,6 +650,7 @@ fun PreviousPerformancePanel(
 private fun QuickSetRow(
     setWithStages: SetWithStages,
     loadType: ExerciseLoadType,
+    isTimed: Boolean = false,
     weightStepKg: Double,
     setComparison: SetComparison?,
     canMoveUp: Boolean,
@@ -700,7 +712,7 @@ private fun QuickSetRow(
                         Spacer(modifier = Modifier.width(8.dp))
                     }
                     if (setComparison != null && setComparison.previousSummary != null) {
-                        SetDeltaChip(setComparison)
+                        SetDeltaChip(setComparison, isTimed = isTimed)
                     }
                 }
 
@@ -787,7 +799,7 @@ private fun QuickSetRow(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = VolumeCalculator.formatSetSummary(setWithStages, loadType),
+                        text = VolumeCalculator.formatSetSummary(setWithStages, loadType, isTimed),
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.SemiBold,
                         color = TextPrimary,
@@ -829,10 +841,10 @@ private fun QuickSetRow(
                         modifier = Modifier.weight(1.15f)
                     )
 
-                    // Reps Stepper
+                    // Reps / Sec Stepper
                     QuickStepperBox(
                         valueText = set.reps?.toString() ?: "—",
-                        unitLabel = "reps",
+                        unitLabel = if (isTimed) "sec" else "reps",
                         onDecrement = { onStepReps(-1) },
                         onIncrement = { onStepReps(1) },
                         onTapValue = onOpenDirectEditor,
@@ -924,7 +936,7 @@ private fun QuickStepperBox(
 }
 
 @Composable
-private fun SetDeltaChip(comparison: SetComparison) {
+private fun SetDeltaChip(comparison: SetComparison, isTimed: Boolean = false) {
     val (bg, fg, label) = when (comparison.direction) {
         DeltaDirection.IMPROVED -> {
             val parts = buildList {
@@ -932,7 +944,8 @@ private fun SetDeltaChip(comparison: SetComparison) {
                     add("${if (it > 0) "+" else ""}${VolumeCalculator.formatWeight(it)} kg")
                 }
                 comparison.repsDelta?.takeIf { it != 0 }?.let {
-                    add("${if (it > 0) "+" else ""}$it rep${if (kotlin.math.abs(it) == 1) "" else "s"}")
+                    if (isTimed) add("${if (it > 0) "+" else ""}${it}s")
+                    else add("${if (it > 0) "+" else ""}$it rep${if (kotlin.math.abs(it) == 1) "" else "s"}")
                 }
             }
             Triple(EmeraldContainer, EmeraldPositive, parts.joinToString(" ").ifBlank { "Improved" })
@@ -944,7 +957,8 @@ private fun SetDeltaChip(comparison: SetComparison) {
                     add("${if (it > 0) "+" else ""}${VolumeCalculator.formatWeight(it)} kg")
                 }
                 comparison.repsDelta?.takeIf { it != 0 }?.let {
-                    add("${if (it > 0) "+" else ""}$it rep${if (kotlin.math.abs(it) == 1) "" else "s"}")
+                    if (isTimed) add("${if (it > 0) "+" else ""}${it}s")
+                    else add("${if (it > 0) "+" else ""}$it rep${if (kotlin.math.abs(it) == 1) "" else "s"}")
                 }
             }
             Triple(CoralContainer, CoralNegative, parts.joinToString(" ").ifBlank { "Lower" })
@@ -971,6 +985,7 @@ private fun SetDeltaChip(comparison: SetComparison) {
 private fun DirectSetInputDialog(
     setWithStages: SetWithStages,
     loadType: ExerciseLoadType,
+    isTimed: Boolean = false,
     onSave: (weightKg: Double?, additionalWeightKg: Double?, reps: Int?, isApproximate: Boolean, notes: String) -> Unit,
     onConvertToDropSet: () -> Unit,
     onDismiss: () -> Unit
@@ -1011,7 +1026,7 @@ private fun DirectSetInputDialog(
                 OutlinedTextField(
                     value = repsText,
                     onValueChange = { repsText = it.filter { c -> c.isDigit() } },
-                    label = { Text("Repetitions") },
+                    label = { Text(if (isTimed) "Sec" else "Repetitions") },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     modifier = Modifier.fillMaxWidth()

@@ -151,12 +151,13 @@ object PdfReportGenerator {
             val groupedPrs = personalRecords.groupBy { it.exerciseNameSnapshot }.entries.sortedBy { it.key }
             for ((exName, prs) in groupedPrs) {
                 ensureSpace(16f)
+                val isTimedEx = VolumeCalculator.isTimedHoldExercise(exName)
                 val summary = prs.joinToString("  •  ") { pr ->
                     val valStr = when (pr.recordType) {
                         com.ironlog.fitnesstracker.data.local.entity.PersonalRecordType.MAX_WEIGHT ->
                             "Max ${VolumeCalculator.formatWeight(pr.value)} kg"
                         com.ironlog.fitnesstracker.data.local.entity.PersonalRecordType.MAX_REPS ->
-                            "Max ${pr.value.toInt()} reps"
+                            if (isTimedEx) "Max ${pr.value.toInt()}s" else "Max ${pr.value.toInt()} reps"
                         com.ironlog.fitnesstracker.data.local.entity.PersonalRecordType.MAX_SET_VOLUME ->
                             "Set Vol ${VolumeCalculator.formatWeight(pr.value)} kg"
                         com.ironlog.fitnesstracker.data.local.entity.PersonalRecordType.ESTIMATED_1RM ->
@@ -199,11 +200,12 @@ object PdfReportGenerator {
 
                 for (we in w.orderedExercises) {
                     ensureSpace(16f)
+                    val isTimed = VolumeCalculator.isTimedHoldExercise(we.workoutExercise.exerciseNameSnapshot)
                     val setsSummary = if (we.workoutExercise.hasNoPerformanceRecord || we.orderedSets.isEmpty()) {
                         we.workoutExercise.notes.ifBlank { "No performance record" }
                     } else {
                         we.orderedSets.joinToString(", ") { s ->
-                            VolumeCalculator.formatSetSummary(s, we.workoutExercise.loadTypeSnapshot)
+                            VolumeCalculator.formatSetSummary(s, we.workoutExercise.loadTypeSnapshot, isTimed)
                         }
                     }
                     canvas.drawText(

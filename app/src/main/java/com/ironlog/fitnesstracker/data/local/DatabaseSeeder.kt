@@ -416,21 +416,24 @@ class DatabaseSeeder @Inject constructor(
             }
         }
 
-        // v1.5.6 anatomical correction: ensure built-in "Seated Row" includes LOWER_BACK as secondary stabilizer.
-        val seatedRowSpec = ExerciseMuscleCatalog.findSpec("Seated Row")
-        if (seatedRowSpec != null) {
-            val existingSeatedRow = exerciseDao.findByNormalizedNameAndCategory(
-                seatedRowSpec.normalizedName,
-                WorkoutCategory.PULL
-            )
-            if (existingSeatedRow != null && !existingSeatedRow.isCustom &&
-                existingSeatedRow.secondaryMuscles != seatedRowSpec.secondaryMuscles
+        // v1.5.6 & v1.5.10 anatomical corrections: keep built-in secondary muscles aligned with catalog
+        val specsToSyncMuscles = listOf(
+            "Seated Row" to WorkoutCategory.PULL,
+            "Chest Press" to WorkoutCategory.PUSH,
+            "Barbell Bench Press" to WorkoutCategory.PUSH
+        )
+        for ((exerciseName, cat) in specsToSyncMuscles) {
+            val catalogSpec = ExerciseMuscleCatalog.findSpec(exerciseName) ?: continue
+            val existingRow = exerciseDao.findByNormalizedNameAndCategory(catalogSpec.normalizedName, cat)
+            if (existingRow != null && !existingRow.isCustom &&
+                (existingRow.primaryMuscles != catalogSpec.primaryMuscles ||
+                    existingRow.secondaryMuscles != catalogSpec.secondaryMuscles)
             ) {
                 runCatching {
                     exerciseDao.update(
-                        existingSeatedRow.copy(
-                            primaryMuscles = seatedRowSpec.primaryMuscles,
-                            secondaryMuscles = seatedRowSpec.secondaryMuscles,
+                        existingRow.copy(
+                            primaryMuscles = catalogSpec.primaryMuscles,
+                            secondaryMuscles = catalogSpec.secondaryMuscles,
                             updatedAt = now
                         )
                     )

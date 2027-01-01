@@ -189,7 +189,7 @@ object ExerciseMuscleCatalog {
             name = "Chest Press",
             muscleGroup = MuscleGroup.CHEST,
             primaryMuscles = listOf(MID_CHEST),
-            secondaryMuscles = listOf(FRONT_DELTS, TRICEPS_LATERAL_MEDIAL),
+            secondaryMuscles = listOf(LOWER_CHEST, FRONT_DELTS, TRICEPS_LATERAL_MEDIAL),
             equipment = EquipmentType.MACHINE,
             category = WorkoutCategory.PUSH
         ),
@@ -284,9 +284,18 @@ object ExerciseMuscleCatalog {
             name = "Barbell Bench Press",
             muscleGroup = MuscleGroup.CHEST,
             primaryMuscles = listOf(MID_CHEST),
-            secondaryMuscles = listOf(UPPER_CHEST, FRONT_DELTS, TRICEPS_LATERAL_MEDIAL),
+            secondaryMuscles = listOf(UPPER_CHEST, LOWER_CHEST, FRONT_DELTS, TRICEPS_LATERAL_MEDIAL),
             equipment = EquipmentType.BARBELL,
             category = WorkoutCategory.PUSH
+        ),
+        BuiltInExerciseSpec(
+            name = "Smith Machine Decline Press",
+            muscleGroup = MuscleGroup.CHEST,
+            primaryMuscles = listOf(LOWER_CHEST, MID_CHEST),
+            secondaryMuscles = listOf(FRONT_DELTS, TRICEPS_LATERAL_MEDIAL),
+            equipment = EquipmentType.SMITH_MACHINE,
+            category = WorkoutCategory.PUSH,
+            notes = "Mild decline (15°–20°) Smith machine press for lower & mid chest"
         ),
         BuiltInExerciseSpec(
             name = "Cable Chest Fly",

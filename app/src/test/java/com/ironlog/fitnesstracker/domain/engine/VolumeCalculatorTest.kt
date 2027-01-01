@@ -1,5 +1,6 @@
 package com.ironlog.fitnesstracker.domain.engine
 
+import com.ironlog.fitnesstracker.data.local.ExerciseMuscleCatalog
 import com.ironlog.fitnesstracker.data.local.entity.DropSetStageEntity
 import com.ironlog.fitnesstracker.data.local.entity.DumbbellVolumeMode
 import com.ironlog.fitnesstracker.data.local.entity.EquipmentType
@@ -7,10 +8,13 @@ import com.ironlog.fitnesstracker.data.local.entity.ExerciseLoadType
 import com.ironlog.fitnesstracker.data.local.entity.ExerciseSetEntity
 import com.ironlog.fitnesstracker.data.local.entity.MuscleGroup
 import com.ironlog.fitnesstracker.data.local.entity.SetType
+import com.ironlog.fitnesstracker.data.local.entity.TargetMuscle
 import com.ironlog.fitnesstracker.data.local.entity.WorkoutExerciseEntity
 import com.ironlog.fitnesstracker.data.local.relation.SetWithStages
 import com.ironlog.fitnesstracker.data.local.relation.WorkoutExerciseWithSets
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -228,5 +232,107 @@ class VolumeCalculatorTest {
         // Only the 10 kg plate counts toward volume, not the 79 kg bodyweight
         assertEquals(120.0, VolumeCalculator.calculateExerciseVolume(backExt, bodyweightKg = 79.0)!!, 0.001)
         assertEquals("BW + 10 kg × 12 reps", VolumeCalculator.formatSetSummary(weightedBwSet, ExerciseLoadType.BODYWEIGHT))
+    }
+
+    @Test
+    fun chestCatalog_includesLowerChestSecondariesAndSmithMachineDeclinePress() {
+        val chestPress = ExerciseMuscleCatalog.findSpec("Chest Press")
+        val benchPress = ExerciseMuscleCatalog.findSpec("Barbell Bench Press")
+        val smithDecline = ExerciseMuscleCatalog.findSpec("Smith Machine Decline Press")
+
+        assertNotNull(chestPress)
+        assertTrue(TargetMuscle.LOWER_CHEST in chestPress!!.secondaryMuscles)
+
+        assertNotNull(benchPress)
+        assertTrue(TargetMuscle.LOWER_CHEST in benchPress!!.secondaryMuscles)
+
+        assertNotNull(smithDecline)
+        assertEquals(EquipmentType.SMITH_MACHINE, smithDecline!!.equipment)
+        assertEquals(listOf(TargetMuscle.LOWER_CHEST, TargetMuscle.MID_CHEST), smithDecline.primaryMuscles)
+        assertEquals(
+            listOf(TargetMuscle.FRONT_DELTS, TargetMuscle.TRICEPS_LATERAL_MEDIAL),
+            smithDecline.secondaryMuscles
+        )
+    }
+
+    @Test
+    fun timedHoldExercises_formatSecondsInSummaries() {
+        assertTrue(VolumeCalculator.isTimedHoldExercise("Hollow Body Hold"))
+        assertTrue(VolumeCalculator.isTimedHoldExercise("Side Plank"))
+        assertFalse(VolumeCalculator.isTimedHoldExercise("Pull-ups"))
+        assertFalse(VolumeCalculator.isTimedHoldExercise("Decline Crunch"))
+
+        val pureHold = SetWithStages(
+            set = ExerciseSetEntity(id = 20, workoutExerciseId = 20, setNumber = 1, setType = SetType.BODYWEIGHT, reps = 35),
+            stages = emptyList()
+        )
+        assertEquals("BW × 35s", VolumeCalculator.formatSetSummary(pureHold, ExerciseLoadType.BODYWEIGHT, isTimed = true))
+
+        val weightedHold = SetWithStages(
+            set = ExerciseSetEntity(
+                id = 21,
+                workoutExerciseId = 20,
+                setNumber = 2,
+                setType = SetType.BODYWEIGHT,
+                additionalWeightKg = 10.0,
+                reps = 30
+            ),
+            stages = emptyList()
+        )
+        assertEquals("BW + 10 kg × 30s", VolumeCalculator.formatSetSummary(weightedHold, ExerciseLoadType.BODYWEIGHT, isTimed = true))
+    }
+
+    @Test
+    fun bodyweightDropSet_formatsAndCalculatesVolumePrsAnd1RmAcrossStages() {
+        // BW + 10 kg x 8 -> BW x 6
+        val bwDrop = SetWithStages(
+            set = ExerciseSetEntity(
+                id = 30,
+                workoutExerciseId = 30,
+                setNumber = 1,
+                setType = SetType.DROP_SET,
+                weightKg = null,
+                additionalWeightKg = 10.0,
+                reps = 8
+            ),
+            stages = listOf(
+                DropSetStageEntity(id = 1, setId = 30, stageOrder = 1, weightKg = 10.0, reps = 8),
+                DropSetStageEntity(id = 2, setId = 30, stageOrder = 2, weightKg = 0.0, reps = 6)
+            )
+        )
+
+        assertEquals("BW + 10 kg × 8 → BW × 6", VolumeCalculator.formatSetSummary(bwDrop, ExerciseLoadType.BODYWEIGHT))
+        assertEquals("BW + 10 kg × 8s → BW × 6s", VolumeCalculator.formatSetSummary(bwDrop, ExerciseLoadType.BODYWEIGHT, isTimed = true))
+
+        // Pull-ups (full BW counted): (79 + 10)*8 + 79*6 = 712 + 474 = 1186 kg
+        val pullUpsWe = WorkoutExerciseWithSets(
+            workoutExercise = WorkoutExerciseEntity(
+                id = 30,
+                workoutId = 1,
+                exerciseId = 1,
+                exerciseNameSnapshot = "Pull-ups",
+                muscleGroupSnapshot = MuscleGroup.BACK,
+                equipmentSnapshot = EquipmentType.BODYWEIGHT,
+                loadTypeSnapshot = ExerciseLoadType.BODYWEIGHT
+            ),
+            sets = listOf(bwDrop)
+        )
+        assertEquals(1186.0, VolumeCalculator.calculateExerciseVolume(pullUpsWe, bodyweightKg = 79.0)!!, 0.001)
+
+        // Decline Crunch (BW NOT added): only extra 10*8 = 80 kg; 0 kg pure BW stage is NOT incomplete
+        val crunchRes = VolumeCalculator.calculateSetVolume(
+            setWithStages = bwDrop,
+            loadType = ExerciseLoadType.BODYWEIGHT,
+            bodyweightKg = 79.0,
+            includeBodyweightInVolume = false
+        )
+        assertEquals(80.0, crunchRes.weightedVolumeKg!!, 0.001)
+        assertEquals(14, crunchRes.bodyweightReps)
+        assertFalse(crunchRes.hasIncompleteData)
+
+        // extractMaxWeight, extractPrimaryWeight, calculateBestSet1Rm read from stages
+        assertEquals(10.0, PreviousPerformanceComparator.extractMaxWeight(bwDrop, ExerciseLoadType.BODYWEIGHT)!!, 0.001)
+        assertEquals(10.0, PreviousPerformanceComparator.extractPrimaryWeight(bwDrop, ExerciseLoadType.BODYWEIGHT)!!, 0.001)
+        assertEquals(10.0 * (1.0 + 8.0 / 30.0), OneRmCalculator.calculateBestSet1Rm(bwDrop, ExerciseLoadType.BODYWEIGHT)!!, 0.001)
     }
 }

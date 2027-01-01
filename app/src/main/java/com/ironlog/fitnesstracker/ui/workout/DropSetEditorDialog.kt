@@ -58,17 +58,27 @@ private data class EditableStage(
 fun DropSetEditorDialog(
     setWithStages: SetWithStages,
     weightStepKg: Double,
+    isBodyweight: Boolean = false,
+    isTimed: Boolean = false,
     onSave: (List<DropStageDraft>, String) -> Unit,
     onDismiss: () -> Unit
 ) {
-    val initialStages = remember(setWithStages) {
+    val initialStages = remember(setWithStages, isBodyweight) {
         if (setWithStages.stages.isNotEmpty()) {
             setWithStages.orderedStages.map { st ->
                 EditableStage(
-                    weightText = st.weightKg?.let { VolumeCalculator.formatWeight(it) }.orEmpty(),
+                    weightText = st.weightKg?.let { VolumeCalculator.formatWeight(it) }
+                        ?: if (isBodyweight) "0" else "",
                     repsText = st.reps?.toString().orEmpty()
                 )
             }
+        } else if (isBodyweight) {
+            val baseW = setWithStages.set.additionalWeightKg ?: 0.0
+            val dropW = (baseW - 10.0).coerceAtLeast(0.0)
+            listOf(
+                EditableStage(VolumeCalculator.formatWeight(baseW), setWithStages.set.reps?.toString() ?: "10"),
+                EditableStage(VolumeCalculator.formatWeight(dropW), "8")
+            )
         } else {
             val baseW = setWithStages.set.weightKg ?: 20.0
             val dropW = (baseW - 10.0).coerceAtLeast(2.5)
@@ -158,7 +168,7 @@ fun DropSetEditorDialog(
                                         OutlinedTextField(
                                             value = stage.weightText,
                                             onValueChange = { stages[index] = stage.copy(weightText = it) },
-                                            label = { Text("kg") },
+                                            label = { Text(if (isBodyweight) "+kg (0=BW)" else "kg") },
                                             singleLine = true,
                                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                                             modifier = Modifier
@@ -175,11 +185,11 @@ fun DropSetEditorDialog(
                                         }
                                     }
 
-                                    // Reps field
+                                    // Reps / Sec field
                                     OutlinedTextField(
                                         value = stage.repsText,
                                         onValueChange = { stages[index] = stage.copy(repsText = it.filter { ch -> ch.isDigit() }) },
-                                        label = { Text("Reps") },
+                                        label = { Text(if (isTimed) "Sec" else "Reps") },
                                         singleLine = true,
                                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                                         modifier = Modifier.width(76.dp)
@@ -193,8 +203,9 @@ fun DropSetEditorDialog(
                 Spacer(modifier = Modifier.height(10.dp))
                 OutlinedButton(
                     onClick = {
-                        val lastW = stages.lastOrNull()?.weightText?.toDoubleOrNull() ?: 20.0
-                        val nextW = (lastW - 5.0).coerceAtLeast(2.5)
+                        val lastW = stages.lastOrNull()?.weightText?.replace(',', '.')?.toDoubleOrNull()
+                            ?: if (isBodyweight) 0.0 else 20.0
+                        val nextW = (lastW - 5.0).coerceAtLeast(if (isBodyweight) 0.0 else 2.5)
                         stages.add(EditableStage(VolumeCalculator.formatWeight(nextW), "6"))
                     },
                     modifier = Modifier.fillMaxWidth()
@@ -218,8 +229,9 @@ fun DropSetEditorDialog(
             Button(
                 onClick = {
                     val drafts = stages.map { st ->
+                        val rawW = st.weightText.replace(',', '.').toDoubleOrNull()
                         DropStageDraft(
-                            weightKg = st.weightText.replace(',', '.').toDoubleOrNull(),
+                            weightKg = if (isBodyweight) (rawW ?: 0.0).coerceAtLeast(0.0) else rawW,
                             reps = st.repsText.toIntOrNull()
                         )
                     }

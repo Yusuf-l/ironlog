@@ -296,19 +296,31 @@ class WorkoutRepository @Inject constructor(
             val lastCurrentSet = currentSets.lastOrNull()
 
             val newSetId = if (asDropSet) {
-                val baseWeight = lastCurrentSet?.weightKg
-                    ?: prevMatchingSet?.set?.weightKg
-                    ?: 20.0
+                val isBw = we.loadTypeSnapshot == ExerciseLoadType.BODYWEIGHT
+                val baseWeight = if (isBw) {
+                    lastCurrentSet?.additionalWeightKg
+                        ?: prevMatchingSet?.set?.additionalWeightKg
+                        ?: 0.0
+                } else {
+                    lastCurrentSet?.weightKg
+                        ?: prevMatchingSet?.set?.weightKg
+                        ?: 20.0
+                }
                 val baseReps = lastCurrentSet?.reps
                     ?: prevMatchingSet?.set?.reps
                     ?: 10
-                val dropWeight = (baseWeight - 10.0).coerceAtLeast(2.5)
+                val dropWeight = if (isBw) {
+                    (baseWeight - 10.0).coerceAtLeast(0.0)
+                } else {
+                    (baseWeight - 10.0).coerceAtLeast(2.5)
+                }
                 val setId = workoutDao.insertSet(
                     ExerciseSetEntity(
                         workoutExerciseId = workoutExerciseId,
                         setNumber = nextSetNum,
                         setType = SetType.DROP_SET,
-                        weightKg = baseWeight,
+                        weightKg = if (isBw) null else baseWeight,
+                        additionalWeightKg = if (isBw) baseWeight.takeIf { it > 0.0 } else null,
                         reps = baseReps
                     )
                 )
@@ -400,15 +412,21 @@ class WorkoutRepository @Inject constructor(
         database.withTransaction {
             val existing = workoutDao.getSetById(setId) ?: return@withTransaction
             val we = workoutDao.getWorkoutExerciseById(existing.workoutExerciseId) ?: return@withTransaction
+            val isBw = we.loadTypeSnapshot == ExerciseLoadType.BODYWEIGHT
             val cleanedStages = stages.ifEmpty {
-                listOf(DropStageDraft(existing.weightKg, existing.reps))
+                listOf(DropStageDraft(if (isBw) existing.additionalWeightKg else existing.weightKg, existing.reps))
             }
             val primary = cleanedStages.first()
             val isStillDrop = cleanedStages.size > 1
             workoutDao.updateSet(
                 existing.copy(
-                    setType = if (isStillDrop) SetType.DROP_SET else SetType.NORMAL,
-                    weightKg = primary.weightKg,
+                    setType = when {
+                        isStillDrop -> SetType.DROP_SET
+                        isBw -> SetType.BODYWEIGHT
+                        else -> SetType.NORMAL
+                    },
+                    weightKg = if (isBw) null else primary.weightKg,
+                    additionalWeightKg = if (isBw) primary.weightKg?.takeIf { it > 0.0 } else existing.additionalWeightKg,
                     reps = primary.reps,
                     isApproximate = primary.isApproximate,
                     notes = notes

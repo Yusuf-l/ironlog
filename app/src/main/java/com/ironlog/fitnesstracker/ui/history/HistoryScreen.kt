@@ -198,11 +198,12 @@ fun HistoryScreen(
 
                         Spacer(modifier = Modifier.height(6.dp))
                         workout.orderedExercises.take(4).forEach { we ->
+                            val isTimed = VolumeCalculator.isTimedHoldExercise(we.workoutExercise.exerciseNameSnapshot)
                             val setsStr = if (we.workoutExercise.hasNoPerformanceRecord || we.orderedSets.isEmpty()) {
                                 "No record"
                             } else {
                                 we.orderedSets.joinToString("  |  ") { s ->
-                                    VolumeCalculator.formatSetSummary(s, we.workoutExercise.loadTypeSnapshot)
+                                    VolumeCalculator.formatSetSummary(s, we.workoutExercise.loadTypeSnapshot, isTimed)
                                 }
                             }
                             Text(
@@ -337,9 +338,10 @@ private fun WorkoutDetailDialog(
                                     color = TextSecondary
                                 )
                             } else {
+                                val isTimed = VolumeCalculator.isTimedHoldExercise(we.workoutExercise.exerciseNameSnapshot)
                                 we.orderedSets.forEach { s ->
                                     Text(
-                                        text = "Set ${s.set.setNumber}: ${VolumeCalculator.formatSetSummary(s, we.workoutExercise.loadTypeSnapshot)}",
+                                        text = "Set ${s.set.setNumber}: ${VolumeCalculator.formatSetSummary(s, we.workoutExercise.loadTypeSnapshot, isTimed)}",
                                         style = MaterialTheme.typography.bodySmall
                                     )
                                 }

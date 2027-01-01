@@ -23,6 +23,7 @@ object PreviousPerformanceComparator {
     ): ExerciseComparison {
         val loadType = current.workoutExercise.loadTypeSnapshot
         val prevLoadType = previous?.workoutExercise?.loadTypeSnapshot ?: loadType
+        val isTimed = VolumeCalculator.isTimedHoldExercise(current.workoutExercise.exerciseNameSnapshot)
 
         val prevSets = previous?.orderedSets?.filter { it.set.setType != SetType.WARMUP }.orEmpty()
         val currSets = current.orderedSets.filter { it.set.setType != SetType.WARMUP }
@@ -32,7 +33,7 @@ object PreviousPerformanceComparator {
         } else if (previous.workoutExercise.hasNoPerformanceRecord || prevSets.isEmpty()) {
             listOf("No performance record (${previous.workoutExercise.notes.ifBlank { "notes only" }})")
         } else {
-            prevSets.map { VolumeCalculator.formatSetSummary(it, prevLoadType) }
+            prevSets.map { VolumeCalculator.formatSetSummary(it, prevLoadType, isTimed) }
         }
 
         val setComparisons = currSets.mapIndexed { index, currSet ->
@@ -42,7 +43,8 @@ object PreviousPerformanceComparator {
                 currentSet = currSet,
                 previousSet = prevSet,
                 loadType = loadType,
-                prevLoadType = prevLoadType
+                prevLoadType = prevLoadType,
+                isTimed = isTimed
             )
         }
 
@@ -76,15 +78,14 @@ object PreviousPerformanceComparator {
         )
     }
 
-    private fun extractPrimaryWeight(set: SetWithStages, loadType: ExerciseLoadType): Double? {
+    internal fun extractPrimaryWeight(set: SetWithStages, loadType: ExerciseLoadType): Double? {
+        if (set.set.setType == SetType.DROP_SET && set.stages.isNotEmpty()) {
+            return set.orderedStages.firstOrNull()?.weightKg
+        }
         if (loadType == ExerciseLoadType.BODYWEIGHT || set.set.setType == SetType.BODYWEIGHT) {
             return set.set.additionalWeightKg
         }
-        return if (set.set.setType == SetType.DROP_SET && set.stages.isNotEmpty()) {
-            set.orderedStages.firstOrNull()?.weightKg
-        } else {
-            set.set.weightKg
-        }
+        return set.set.weightKg
     }
 
     private fun extractPrimaryReps(set: SetWithStages): Int? {
@@ -100,7 +101,8 @@ object PreviousPerformanceComparator {
         currentSet: SetWithStages,
         previousSet: SetWithStages?,
         loadType: ExerciseLoadType,
-        prevLoadType: ExerciseLoadType
+        prevLoadType: ExerciseLoadType,
+        isTimed: Boolean = false
     ): SetComparison {
         val currW = extractPrimaryWeight(currentSet, loadType)
         val currR = extractPrimaryReps(currentSet)
@@ -138,10 +140,10 @@ object PreviousPerformanceComparator {
             setNumber = setNumber,
             previousWeightKg = prevW,
             previousReps = prevR,
-            previousSummary = previousSet?.let { VolumeCalculator.formatSetSummary(it, prevLoadType) },
+            previousSummary = previousSet?.let { VolumeCalculator.formatSetSummary(it, prevLoadType, isTimed) },
             currentWeightKg = currW,
             currentReps = currR,
-            currentSummary = VolumeCalculator.formatSetSummary(currentSet, loadType),
+            currentSummary = VolumeCalculator.formatSetSummary(currentSet, loadType, isTimed),
             weightDeltaKg = wDelta,
             repsDelta = rDelta,
             direction = direction
@@ -199,11 +201,11 @@ object PreviousPerformanceComparator {
 
     internal fun extractMaxWeight(setWithStages: SetWithStages, loadType: ExerciseLoadType): Double? {
         val set = setWithStages.set
-        if (loadType == ExerciseLoadType.BODYWEIGHT || set.setType == SetType.BODYWEIGHT) {
-            return set.additionalWeightKg?.takeIf { it > 0.0 }
-        }
         if (set.setType == SetType.DROP_SET && setWithStages.stages.isNotEmpty()) {
             return setWithStages.orderedStages.mapNotNull { it.weightKg?.takeIf { w -> w > 0.0 } }.maxOrNull()
+        }
+        if (loadType == ExerciseLoadType.BODYWEIGHT || set.setType == SetType.BODYWEIGHT) {
+            return set.additionalWeightKg?.takeIf { it > 0.0 }
         }
         // For approximate entries without reps (e.g. Cable Hammer Curl ~45 kg), do not crown as PR
         if (set.isApproximate && set.reps == null) return null

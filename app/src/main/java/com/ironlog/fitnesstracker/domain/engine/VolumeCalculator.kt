@@ -32,6 +32,18 @@ object VolumeCalculator {
         Regex("\\b(pull[\\s-]?ups?|chin[\\s-]?ups?|muscle[\\s-]?ups?|barfiks|dips?)\\b")
     private val EXCLUDED_PARTIAL_BW_REGEX =
         Regex("\\b(assisted|bench\\s+dips?|australian)\\b")
+    private val TIMED_HOLD_EXERCISE_REGEX =
+        Regex("\\b(hold|holds|plank|planks|dead\\s*hang|wall\\s*sit|l-?sit)\\b")
+
+    /**
+     * Isometric hold / plank exercises store duration in seconds inside the existing reps column
+     * and display as Sec / `35s` across set inputs, summaries, comparisons, history, and PRs.
+     */
+    fun isTimedHoldExercise(exerciseName: String?): Boolean {
+        if (exerciseName.isNullOrBlank()) return false
+        val norm = exerciseName.trim().lowercase(Locale.US).replace('ı', 'i')
+        return TIMED_HOLD_EXERCISE_REGEX.containsMatchIn(norm)
+    }
 
     /**
      * Only true suspended / full-bodyweight bar & dip movements (Pull-ups, Chin-ups, Dips,
@@ -67,6 +79,42 @@ object VolumeCalculator {
         val multiplier = dumbbellMultiplier(loadType, dumbbellVolumeMode)
 
         if (set.setType == SetType.DROP_SET && setWithStages.stages.isNotEmpty()) {
+            if (loadType == ExerciseLoadType.BODYWEIGHT) {
+                val baseBw = if (includeBodyweightInVolume) bodyweightKg?.takeIf { it > 0.0 } else null
+                var totalVolume = 0.0
+                var validWeightedStages = 0
+                var totalBwReps = 0
+                var totalAddVol = 0.0
+                var hasAddVol = false
+                var incomplete = false
+
+                for (stage in setWithStages.orderedStages) {
+                    val extraKg = stage.weightKg?.takeIf { it > 0.0 } ?: 0.0
+                    val r = stage.reps
+                    if (r != null && r > 0) {
+                        totalBwReps += r
+                        if (extraKg > 0.0) {
+                            totalAddVol += extraKg * r
+                            hasAddVol = true
+                        }
+                        val stageWeight = (baseBw ?: 0.0) + extraKg
+                        if (stageWeight > 0.0) {
+                            totalVolume += stageWeight * r
+                            validWeightedStages++
+                        }
+                    } else {
+                        incomplete = true
+                    }
+                }
+
+                return SetVolumeResult(
+                    weightedVolumeKg = if (validWeightedStages > 0) totalVolume else null,
+                    bodyweightReps = if (totalBwReps > 0) totalBwReps else null,
+                    additionalWeightVolumeKg = if (hasAddVol) totalAddVol else null,
+                    hasIncompleteData = incomplete
+                )
+            }
+
             var totalVolume = 0.0
             var validStageCount = 0
             var incomplete = false
@@ -202,13 +250,31 @@ object VolumeCalculator {
         }
     }
 
-    fun formatSetSummary(setWithStages: SetWithStages, loadType: ExerciseLoadType): String {
+    fun formatSetSummary(
+        setWithStages: SetWithStages,
+        loadType: ExerciseLoadType,
+        isTimed: Boolean = false
+    ): String {
         val set = setWithStages.set
         if (set.setType == SetType.DROP_SET && setWithStages.stages.isNotEmpty()) {
+            if (loadType == ExerciseLoadType.BODYWEIGHT) {
+                return setWithStages.orderedStages.joinToString(" → ") { stage ->
+                    val extra = stage.weightKg?.takeIf { it > 0.0 }
+                    val wStr = if (extra != null) "BW + ${formatWeight(extra)} kg" else "BW"
+                    if (stage.reps != null) {
+                        if (isTimed) "$wStr × ${stage.reps}s" else "$wStr × ${stage.reps}"
+                    } else {
+                        "$wStr drop"
+                    }
+                }
+            }
             return setWithStages.orderedStages.joinToString(" → ") { stage ->
                 val wStr = stage.weightKg?.let { "${formatWeight(it)} kg" } ?: "? kg"
-                val rStr = stage.reps?.toString() ?: "drop"
-                if (stage.reps != null) "$wStr × $rStr" else "$wStr $rStr"
+                if (stage.reps != null) {
+                    if (isTimed) "$wStr × ${stage.reps}s" else "$wStr × ${stage.reps}"
+                } else {
+                    "$wStr drop"
+                }
             }
         }
         if (loadType == ExerciseLoadType.BODYWEIGHT || set.setType == SetType.BODYWEIGHT) {
@@ -217,7 +283,11 @@ object VolumeCalculator {
             } else {
                 "BW"
             }
-            val repsPart = set.reps?.let { "$it reps" } ?: "? reps"
+            val repsPart = if (isTimed) {
+                set.reps?.let { "${it}s" } ?: "?s"
+            } else {
+                set.reps?.let { "$it reps" } ?: "? reps"
+            }
             return "$bwPart × $repsPart"
         }
         val approxPrefix = if (set.isApproximate) "~" else ""
@@ -228,11 +298,14 @@ object VolumeCalculator {
         }
         return when {
             set.weightKg != null && set.reps != null ->
-                "$approxPrefix${formatWeight(set.weightKg)} $unit × ${set.reps}"
+                if (isTimed) "$approxPrefix${formatWeight(set.weightKg)} $unit × ${set.reps}s"
+                else "$approxPrefix${formatWeight(set.weightKg)} $unit × ${set.reps}"
             set.weightKg != null ->
-                "$approxPrefix${formatWeight(set.weightKg)} $unit (reps N/A)"
+                if (isTimed) "$approxPrefix${formatWeight(set.weightKg)} $unit (sec N/A)"
+                else "$approxPrefix${formatWeight(set.weightKg)} $unit (reps N/A)"
             set.reps != null ->
-                "${set.reps} reps (weight N/A)"
+                if (isTimed) "${set.reps}s (weight N/A)"
+                else "${set.reps} reps (weight N/A)"
             else -> "Incomplete"
         }
     }

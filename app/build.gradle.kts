@@ -15,8 +15,8 @@ android {
         applicationId = "com.ironlog.fitnesstracker"
         minSdk = 26
         targetSdk = 35
-        versionCode = 15
-        versionName = "1.5.9"
+        versionCode = 16
+        versionName = "1.5.10"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

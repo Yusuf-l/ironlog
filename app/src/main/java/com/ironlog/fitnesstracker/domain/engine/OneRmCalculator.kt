@@ -25,13 +25,13 @@ object OneRmCalculator {
     ): Double? {
         val set = setWithStages.set
         if (!set.isCompleted || set.setType == SetType.WARMUP) return null
-        if (loadType == ExerciseLoadType.BODYWEIGHT || set.setType == SetType.BODYWEIGHT) {
-            return calculateEpley(set.additionalWeightKg, set.reps)
-        }
         if (set.setType == SetType.DROP_SET && setWithStages.stages.isNotEmpty()) {
             return setWithStages.orderedStages.mapNotNull { stage ->
                 calculateEpley(stage.weightKg, stage.reps)
             }.maxOrNull()
+        }
+        if (loadType == ExerciseLoadType.BODYWEIGHT || set.setType == SetType.BODYWEIGHT) {
+            return calculateEpley(set.additionalWeightKg, set.reps)
         }
         return calculateEpley(set.weightKg, set.reps)
     }

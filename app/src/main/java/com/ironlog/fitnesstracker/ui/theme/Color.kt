@@ -216,9 +216,11 @@ val TextMuted: Color get() = IronLogPaletteState.textMuted
 val PushAccent = Color(0xFF38BDF8)
 val PullAccent = Color(0xFF10B981)
 val LegAbsAccent = Color(0xFFF59E0B)
+val CardioAccent = Color(0xFFF43F5E)
 
 fun WorkoutCategory.accentColor(): Color = when (this) {
     WorkoutCategory.PUSH -> PushAccent
     WorkoutCategory.PULL -> PullAccent
     WorkoutCategory.LEG_ABS -> LegAbsAccent
+    WorkoutCategory.CARDIO -> CardioAccent
 }

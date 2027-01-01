@@ -184,9 +184,19 @@ object DatabaseMigrations {
         }
     }
 
+    val MIGRATION_4_5 = object : Migration(4, 5) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE `exercise_sets` ADD COLUMN `durationSeconds` INTEGER DEFAULT NULL")
+            db.execSQL("ALTER TABLE `exercise_sets` ADD COLUMN `speedKmh` REAL DEFAULT NULL")
+            db.execSQL("ALTER TABLE `exercise_sets` ADD COLUMN `inclinePercent` REAL DEFAULT NULL")
+            db.execSQL("ALTER TABLE `exercise_sets` ADD COLUMN `distanceKm` REAL DEFAULT NULL")
+        }
+    }
+
     val ALL_MIGRATIONS: Array<Migration> = arrayOf(
         MIGRATION_1_2,
         MIGRATION_2_3,
-        MIGRATION_3_4
+        MIGRATION_3_4,
+        MIGRATION_4_5
     )
 }

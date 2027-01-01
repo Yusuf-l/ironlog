@@ -21,6 +21,9 @@ interface PersonalRecordDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertAll(records: List<PersonalRecordEntity>)
 
+    @Query("UPDATE personal_records SET exerciseNameSnapshot = :newName WHERE exerciseId = :exerciseId")
+    suspend fun updateExerciseNameSnapshot(exerciseId: Long, newName: String)
+
     @Query("DELETE FROM personal_records")
     suspend fun deleteAll()
 }

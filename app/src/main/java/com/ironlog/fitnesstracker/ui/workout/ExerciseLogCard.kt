@@ -61,9 +61,11 @@ import com.ironlog.fitnesstracker.data.local.entity.DumbbellVolumeMode
 import com.ironlog.fitnesstracker.data.local.entity.EquipmentType
 import com.ironlog.fitnesstracker.data.local.entity.ExerciseLoadType
 import com.ironlog.fitnesstracker.data.local.entity.SetType
+import com.ironlog.fitnesstracker.data.local.entity.WorkoutCategory
 import com.ironlog.fitnesstracker.data.local.relation.SetWithStages
 import com.ironlog.fitnesstracker.data.local.relation.WorkoutExerciseWithSets
 import com.ironlog.fitnesstracker.data.repository.DropStageDraft
+import com.ironlog.fitnesstracker.domain.engine.CardioExerciseType
 import com.ironlog.fitnesstracker.domain.engine.VolumeCalculator
 import com.ironlog.fitnesstracker.domain.model.DeltaDirection
 import com.ironlog.fitnesstracker.domain.model.ExerciseComparison
@@ -91,6 +93,7 @@ import java.util.Locale
 @Composable
 fun ExerciseLogCard(
     workoutExercise: WorkoutExerciseWithSets,
+    workoutCategory: WorkoutCategory = WorkoutCategory.PUSH,
     comparison: ExerciseComparison?,
     weightIncrementKg: Double,
     dumbbellVolumeMode: DumbbellVolumeMode = DumbbellVolumeMode.SINGLE_AS_ENTERED,
@@ -109,6 +112,15 @@ fun ExerciseLogCard(
         isApproximate: Boolean,
         notes: String
     ) -> Unit,
+    onUpdateCardioSet: (
+        setId: Long,
+        durationSeconds: Int?,
+        speedKmh: Double?,
+        inclinePercent: Double?,
+        distanceKm: Double?,
+        reps: Int?,
+        notes: String
+    ) -> Unit = { _, _, _, _, _, _, _ -> },
     onSaveDropSetStages: (setId: Long, stages: List<DropStageDraft>, notes: String) -> Unit,
     onDeleteSet: (Long) -> Unit,
     onReorderSet: (Long, Boolean) -> Unit,
@@ -123,10 +135,25 @@ fun ExerciseLogCard(
     val loadType = we.loadTypeSnapshot
     val isBwExercise = loadType == ExerciseLoadType.BODYWEIGHT
     val isTimed = VolumeCalculator.isTimedHoldExercise(we.exerciseNameSnapshot)
+    val cardioType = VolumeCalculator.detectCardioType(we.exerciseNameSnapshot, workoutCategory)
+    val isCardio = cardioType != CardioExerciseType.NONE
     var showMenu by remember { mutableStateOf(false) }
     var showNotesDialog by remember { mutableStateOf(false) }
     var editingDropSet by remember { mutableStateOf<SetWithStages?>(null) }
     var editingDirectSet by remember { mutableStateOf<SetWithStages?>(null) }
+    var editingCardioSet by remember { mutableStateOf<SetWithStages?>(null) }
+
+    editingCardioSet?.let { cardioTarget ->
+        DirectCardioSetDialog(
+            setWithStages = cardioTarget,
+            cardioType = cardioType,
+            onSave = { durSec, speed, incline, dist, reps, notes ->
+                onUpdateCardioSet(cardioTarget.set.id, durSec, speed, incline, dist, reps, notes)
+                editingCardioSet = null
+            },
+            onDismiss = { editingCardioSet = null }
+        )
+    }
 
     editingDropSet?.let { dropTarget ->
         DropSetEditorDialog(
@@ -260,7 +287,7 @@ fun ExerciseLogCard(
                         )
                     }
                     Spacer(modifier = Modifier.width(4.dp))
-                } else if (loadType != ExerciseLoadType.BODYWEIGHT) {
+                } else if (!isCardio && loadType != ExerciseLoadType.BODYWEIGHT) {
                     val isUnilateral = loadType == ExerciseLoadType.UNILATERAL
                     Surface(
                         shape = RoundedCornerShape(8.dp),
@@ -392,65 +419,89 @@ fun ExerciseLogCard(
 
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     orderedSets.forEachIndexed { idx, setWithStages ->
-                        QuickSetRow(
-                            setWithStages = setWithStages,
-                            loadType = loadType,
-                            isTimed = isTimed,
-                            weightStepKg = weightIncrementKg,
-                            setComparison = compBySetNum[setWithStages.set.setNumber],
-                            canMoveUp = idx > 0,
-                            canMoveDown = idx < orderedSets.lastIndex,
-                            onStepWeight = { delta ->
-                                val s = setWithStages.set
-                                if (loadType == ExerciseLoadType.BODYWEIGHT || s.setType == SetType.BODYWEIGHT) {
-                                    val nextAdd = ((s.additionalWeightKg ?: 0.0) + delta).coerceAtLeast(0.0)
-                                    onUpdateNormalSet(
-                                        s.id,
-                                        null,
-                                        if (nextAdd == 0.0) null else nextAdd,
-                                        s.reps,
-                                        SetType.BODYWEIGHT,
-                                        s.isApproximate,
-                                        s.notes
+                        if (isCardio) {
+                            CardioQuickSetRow(
+                                setWithStages = setWithStages,
+                                cardioType = cardioType,
+                                canMoveUp = idx > 0,
+                                canMoveDown = idx < orderedSets.lastIndex,
+                                onUpdate = { durSec, speed, incline, dist, reps ->
+                                    onUpdateCardioSet(
+                                        setWithStages.set.id,
+                                        durSec,
+                                        speed,
+                                        incline,
+                                        dist,
+                                        reps,
+                                        setWithStages.set.notes
                                     )
-                                } else {
-                                    val nextW = ((s.weightKg ?: 0.0) + delta).coerceAtLeast(0.0)
+                                },
+                                onOpenDirectEditor = { editingCardioSet = setWithStages },
+                                onDuplicate = { onDuplicateSet(setWithStages.set.id) },
+                                onReorder = { moveUp -> onReorderSet(setWithStages.set.id, moveUp) },
+                                onDelete = { onDeleteSet(setWithStages.set.id) }
+                            )
+                        } else {
+                            QuickSetRow(
+                                setWithStages = setWithStages,
+                                loadType = loadType,
+                                isTimed = isTimed,
+                                weightStepKg = weightIncrementKg,
+                                setComparison = compBySetNum[setWithStages.set.setNumber],
+                                canMoveUp = idx > 0,
+                                canMoveDown = idx < orderedSets.lastIndex,
+                                onStepWeight = { delta ->
+                                    val s = setWithStages.set
+                                    if (loadType == ExerciseLoadType.BODYWEIGHT || s.setType == SetType.BODYWEIGHT) {
+                                        val nextAdd = ((s.additionalWeightKg ?: 0.0) + delta).coerceAtLeast(0.0)
+                                        onUpdateNormalSet(
+                                            s.id,
+                                            null,
+                                            if (nextAdd == 0.0) null else nextAdd,
+                                            s.reps,
+                                            SetType.BODYWEIGHT,
+                                            s.isApproximate,
+                                            s.notes
+                                        )
+                                    } else {
+                                        val nextW = ((s.weightKg ?: 0.0) + delta).coerceAtLeast(0.0)
+                                        onUpdateNormalSet(
+                                            s.id,
+                                            nextW,
+                                            s.additionalWeightKg,
+                                            s.reps,
+                                            s.setType,
+                                            false,
+                                            s.notes
+                                        )
+                                    }
+                                },
+                                onStepReps = { delta ->
+                                    val s = setWithStages.set
+                                    val nextR = ((s.reps ?: 0) + delta).coerceAtLeast(1)
                                     onUpdateNormalSet(
                                         s.id,
-                                        nextW,
+                                        s.weightKg,
                                         s.additionalWeightKg,
-                                        s.reps,
+                                        nextR,
                                         s.setType,
                                         false,
                                         s.notes
                                     )
-                                }
-                            },
-                            onStepReps = { delta ->
-                                val s = setWithStages.set
-                                val nextR = ((s.reps ?: 0) + delta).coerceAtLeast(1)
-                                onUpdateNormalSet(
-                                    s.id,
-                                    s.weightKg,
-                                    s.additionalWeightKg,
-                                    nextR,
-                                    s.setType,
-                                    false,
-                                    s.notes
-                                )
-                            },
-                            onOpenDirectEditor = {
-                                if (setWithStages.set.setType == SetType.DROP_SET) {
-                                    editingDropSet = setWithStages
-                                } else {
-                                    editingDirectSet = setWithStages
-                                }
-                            },
-                            onOpenDropEditor = { editingDropSet = setWithStages },
-                            onDuplicate = { onDuplicateSet(setWithStages.set.id) },
-                            onReorder = { moveUp -> onReorderSet(setWithStages.set.id, moveUp) },
-                            onDelete = { onDeleteSet(setWithStages.set.id) }
-                        )
+                                },
+                                onOpenDirectEditor = {
+                                    if (setWithStages.set.setType == SetType.DROP_SET) {
+                                        editingDropSet = setWithStages
+                                    } else {
+                                        editingDirectSet = setWithStages
+                                    }
+                                },
+                                onOpenDropEditor = { editingDropSet = setWithStages },
+                                onDuplicate = { onDuplicateSet(setWithStages.set.id) },
+                                onReorder = { moveUp -> onReorderSet(setWithStages.set.id, moveUp) },
+                                onDelete = { onDeleteSet(setWithStages.set.id) }
+                            )
+                        }
                     }
                 }
 
@@ -469,20 +520,25 @@ fun ExerciseLogCard(
                     ) {
                         Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Add Set", fontWeight = FontWeight.SemiBold)
+                        Text(
+                            if (isCardio && cardioType != CardioExerciseType.JUMP_ROPE) "Add Interval / Set" else "Add Set",
+                            fontWeight = FontWeight.SemiBold
+                        )
                     }
-                    OutlinedButton(
-                        onClick = onAddDropSet,
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(48.dp),
-                        shape = RoundedCornerShape(12.dp),
-                        border = BorderStroke(1.dp, VioletDropSet.copy(alpha = 0.5f)),
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = VioletDropSet)
-                    ) {
-                        Icon(Icons.Default.Layers, contentDescription = null, modifier = Modifier.size(17.dp))
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text("Drop Set", fontWeight = FontWeight.SemiBold)
+                    if (!isCardio) {
+                        OutlinedButton(
+                            onClick = onAddDropSet,
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(48.dp),
+                            shape = RoundedCornerShape(12.dp),
+                            border = BorderStroke(1.dp, VioletDropSet.copy(alpha = 0.5f)),
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = VioletDropSet)
+                        ) {
+                            Icon(Icons.Default.Layers, contentDescription = null, modifier = Modifier.size(17.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Drop Set", fontWeight = FontWeight.SemiBold)
+                        }
                     }
                 }
             }
@@ -1066,5 +1122,363 @@ private fun DirectSetInputDialog(
         dismissButton = {
             TextButton(onClick = onDismiss) { Text("Cancel") }
         }
+    )
+}
+
+@Composable
+private fun CardioQuickSetRow(
+    setWithStages: SetWithStages,
+    cardioType: CardioExerciseType,
+    canMoveUp: Boolean,
+    canMoveDown: Boolean,
+    onUpdate: (durationSeconds: Int?, speedKmh: Double?, inclinePercent: Double?, distanceKm: Double?, reps: Int?) -> Unit,
+    onOpenDirectEditor: () -> Unit,
+    onDuplicate: () -> Unit,
+    onReorder: (Boolean) -> Unit,
+    onDelete: () -> Unit
+) {
+    val set = setWithStages.set
+    var showMenu by remember { mutableStateOf(false) }
+
+    Surface(
+        shape = RoundedCornerShape(14.dp),
+        color = SurfaceElevated,
+        border = BorderStroke(1.dp, SurfaceBorder),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(modifier = Modifier.padding(10.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        modifier = Modifier
+                            .size(26.dp)
+                            .background(CyanPrimary.copy(alpha = 0.18f), RoundedCornerShape(8.dp)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = "${set.setNumber}",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = CyanPrimary,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = VolumeCalculator.formatSetSummary(setWithStages, ExerciseLoadType.STANDARD, cardioType = cardioType),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = TextSecondary,
+                        maxLines = 1
+                    )
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = onDuplicate, modifier = Modifier.size(34.dp)) {
+                        Icon(Icons.Default.ContentCopy, contentDescription = "Duplicate set", tint = TextSecondary, modifier = Modifier.size(17.dp))
+                    }
+                    Box {
+                        IconButton(onClick = { showMenu = true }, modifier = Modifier.size(34.dp)) {
+                            Icon(Icons.Default.MoreVert, contentDescription = "Set actions", tint = TextSecondary, modifier = Modifier.size(18.dp))
+                        }
+                        DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
+                            DropdownMenuItem(
+                                text = { Text("Edit Exact Values / Note") },
+                                leadingIcon = { Icon(Icons.Default.Edit, contentDescription = null) },
+                                onClick = { showMenu = false; onOpenDirectEditor() }
+                            )
+                            if (canMoveUp) {
+                                DropdownMenuItem(
+                                    text = { Text("Move Up") },
+                                    leadingIcon = { Icon(Icons.Default.ArrowUpward, contentDescription = null) },
+                                    onClick = { showMenu = false; onReorder(true) }
+                                )
+                            }
+                            if (canMoveDown) {
+                                DropdownMenuItem(
+                                    text = { Text("Move Down") },
+                                    leadingIcon = { Icon(Icons.Default.ArrowDownward, contentDescription = null) },
+                                    onClick = { showMenu = false; onReorder(false) }
+                                )
+                            }
+                            HorizontalDivider()
+                            DropdownMenuItem(
+                                text = { Text("Delete Set", color = CoralNegative) },
+                                leadingIcon = { Icon(Icons.Default.Delete, contentDescription = null, tint = CoralNegative) },
+                                onClick = { showMenu = false; onDelete() }
+                            )
+                        }
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            when (cardioType) {
+                CardioExerciseType.JUMP_ROPE -> {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        QuickStepperBox(
+                            valueText = set.reps?.toString() ?: "—",
+                            unitLabel = "reps",
+                            onDecrement = {
+                                val next = ((set.reps ?: 0) - 10).coerceAtLeast(0)
+                                onUpdate(set.durationSeconds, null, null, null, next.takeIf { it > 0 })
+                            },
+                            onIncrement = {
+                                val next = (set.reps ?: 0) + 10
+                                onUpdate(set.durationSeconds, null, null, null, next)
+                            },
+                            onTapValue = onOpenDirectEditor,
+                            modifier = Modifier.weight(1f)
+                        )
+                        QuickStepperBox(
+                            valueText = set.durationSeconds?.toString() ?: "—",
+                            unitLabel = "sec",
+                            onDecrement = {
+                                val next = ((set.durationSeconds ?: 0) - 15).coerceAtLeast(0)
+                                onUpdate(next.takeIf { it > 0 }, null, null, null, set.reps)
+                            },
+                            onIncrement = {
+                                val next = (set.durationSeconds ?: 0) + 15
+                                onUpdate(next, null, null, null, set.reps)
+                            },
+                            onTapValue = onOpenDirectEditor,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+                CardioExerciseType.OUTDOOR_RUNNING -> {
+                    val mins = set.durationSeconds?.let { it / 60.0 }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        QuickStepperBox(
+                            valueText = mins?.let { VolumeCalculator.formatWeight(it) } ?: "—",
+                            unitLabel = "min",
+                            onDecrement = {
+                                val next = ((set.durationSeconds ?: 0) - 60).coerceAtLeast(0)
+                                onUpdate(next.takeIf { it > 0 }, set.speedKmh, set.inclinePercent, set.distanceKm, set.reps)
+                            },
+                            onIncrement = {
+                                val next = (set.durationSeconds ?: 0) + 60
+                                onUpdate(next, set.speedKmh, set.inclinePercent, set.distanceKm, set.reps)
+                            },
+                            onTapValue = onOpenDirectEditor,
+                            modifier = Modifier.weight(1f)
+                        )
+                        QuickStepperBox(
+                            valueText = set.speedKmh?.let { VolumeCalculator.formatWeight(it) } ?: "—",
+                            unitLabel = "km/h",
+                            onDecrement = {
+                                val next = ((set.speedKmh ?: 0.0) - 0.5).coerceAtLeast(0.0)
+                                onUpdate(set.durationSeconds, next.takeIf { it > 0.0 }, set.inclinePercent, set.distanceKm, set.reps)
+                            },
+                            onIncrement = {
+                                val next = (set.speedKmh ?: 0.0) + 0.5
+                                onUpdate(set.durationSeconds, next, set.inclinePercent, set.distanceKm, set.reps)
+                            },
+                            onTapValue = onOpenDirectEditor,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(6.dp))
+                    QuickStepperBox(
+                        valueText = set.distanceKm?.let { VolumeCalculator.formatWeight(it) } ?: "—",
+                        unitLabel = "km (distance)",
+                        onDecrement = {
+                            val next = ((set.distanceKm ?: 0.0) - 0.5).coerceAtLeast(0.0)
+                            onUpdate(set.durationSeconds, set.speedKmh, set.inclinePercent, next.takeIf { it > 0.0 }, set.reps)
+                        },
+                        onIncrement = {
+                            val next = (set.distanceKm ?: 0.0) + 0.5
+                            onUpdate(set.durationSeconds, set.speedKmh, set.inclinePercent, next, set.reps)
+                        },
+                        onTapValue = onOpenDirectEditor,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+                else -> {
+                    // INDOOR_RUNNING & GENERAL_CARDIO: Time (min), Speed (km/h), Incline (%)
+                    val mins = set.durationSeconds?.let { it / 60.0 }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        QuickStepperBox(
+                            valueText = mins?.let { VolumeCalculator.formatWeight(it) } ?: "—",
+                            unitLabel = "min",
+                            onDecrement = {
+                                val next = ((set.durationSeconds ?: 0) - 60).coerceAtLeast(0)
+                                onUpdate(next.takeIf { it > 0 }, set.speedKmh, set.inclinePercent, set.distanceKm, set.reps)
+                            },
+                            onIncrement = {
+                                val next = (set.durationSeconds ?: 0) + 60
+                                onUpdate(next, set.speedKmh, set.inclinePercent, set.distanceKm, set.reps)
+                            },
+                            onTapValue = onOpenDirectEditor,
+                            modifier = Modifier.weight(1f)
+                        )
+                        QuickStepperBox(
+                            valueText = set.speedKmh?.let { VolumeCalculator.formatWeight(it) } ?: "—",
+                            unitLabel = "km/h",
+                            onDecrement = {
+                                val next = ((set.speedKmh ?: 0.0) - 0.5).coerceAtLeast(0.0)
+                                onUpdate(set.durationSeconds, next.takeIf { it > 0.0 }, set.inclinePercent, set.distanceKm, set.reps)
+                            },
+                            onIncrement = {
+                                val next = (set.speedKmh ?: 0.0) + 0.5
+                                onUpdate(set.durationSeconds, next, set.inclinePercent, set.distanceKm, set.reps)
+                            },
+                            onTapValue = onOpenDirectEditor,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(6.dp))
+                    QuickStepperBox(
+                        valueText = set.inclinePercent?.let { VolumeCalculator.formatWeight(it) } ?: "0",
+                        unitLabel = "% incline",
+                        onDecrement = {
+                            val next = ((set.inclinePercent ?: 0.0) - 0.5).coerceAtLeast(0.0)
+                            onUpdate(set.durationSeconds, set.speedKmh, next, set.distanceKm, set.reps)
+                        },
+                        onIncrement = {
+                            val next = (set.inclinePercent ?: 0.0) + 0.5
+                            onUpdate(set.durationSeconds, set.speedKmh, next, set.distanceKm, set.reps)
+                        },
+                        onTapValue = onOpenDirectEditor,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            }
+
+            if (set.notes.isNotBlank()) {
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(text = set.notes, style = MaterialTheme.typography.bodySmall, color = TextSecondary)
+            }
+        }
+    }
+}
+
+@Composable
+private fun DirectCardioSetDialog(
+    setWithStages: SetWithStages,
+    cardioType: CardioExerciseType,
+    onSave: (durationSeconds: Int?, speedKmh: Double?, inclinePercent: Double?, distanceKm: Double?, reps: Int?, notes: String) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val set = setWithStages.set
+    val isJumpRope = cardioType == CardioExerciseType.JUMP_ROPE
+    var timeText by remember {
+        mutableStateOf(
+            if (isJumpRope) set.durationSeconds?.toString().orEmpty()
+            else set.durationSeconds?.let { VolumeCalculator.formatWeight(it / 60.0) }.orEmpty()
+        )
+    }
+    var speedText by remember { mutableStateOf(set.speedKmh?.let { VolumeCalculator.formatWeight(it) }.orEmpty()) }
+    var inclineText by remember { mutableStateOf(set.inclinePercent?.let { VolumeCalculator.formatWeight(it) }.orEmpty()) }
+    var distanceText by remember { mutableStateOf(set.distanceKm?.let { VolumeCalculator.formatWeight(it) }.orEmpty()) }
+    var repsText by remember { mutableStateOf(set.reps?.toString().orEmpty()) }
+    var notes by remember { mutableStateOf(set.notes) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Edit Cardio Set ${set.setNumber}") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (isJumpRope) {
+                    OutlinedTextField(
+                        value = repsText,
+                        onValueChange = { repsText = it.filter { c -> c.isDigit() } },
+                        label = { Text("Reps (Jumps)") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = timeText,
+                        onValueChange = { timeText = it.filter { c -> c.isDigit() } },
+                        label = { Text("Duration (sec)") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                } else {
+                    OutlinedTextField(
+                        value = timeText,
+                        onValueChange = { timeText = it },
+                        label = { Text("Duration (min, e.g. 20 or 20.5)") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = speedText,
+                        onValueChange = { speedText = it },
+                        label = { Text("Speed (km/h)") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    if (cardioType == CardioExerciseType.OUTDOOR_RUNNING) {
+                        OutlinedTextField(
+                            value = distanceText,
+                            onValueChange = { distanceText = it },
+                            label = { Text("Distance (km, optional)") },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    } else {
+                        OutlinedTextField(
+                            value = inclineText,
+                            onValueChange = { inclineText = it },
+                            label = { Text("Incline (%)") },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                    if (cardioType == CardioExerciseType.GENERAL_CARDIO) {
+                        OutlinedTextField(
+                            value = repsText,
+                            onValueChange = { repsText = it.filter { c -> c.isDigit() } },
+                            label = { Text("Reps (optional)") },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                }
+                OutlinedTextField(
+                    value = notes,
+                    onValueChange = { notes = it },
+                    label = { Text("Set Notes (optional)") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    val durSec = if (isJumpRope) {
+                        timeText.toIntOrNull()?.takeIf { it > 0 }
+                    } else {
+                        timeText.replace(',', '.').toDoubleOrNull()?.takeIf { it > 0.0 }?.let { kotlin.math.round(it * 60.0).toInt() }
+                    }
+                    val speed = speedText.replace(',', '.').toDoubleOrNull()?.takeIf { it > 0.0 }
+                    val incline = inclineText.replace(',', '.').toDoubleOrNull()?.takeIf { it >= 0.0 }
+                    val dist = distanceText.replace(',', '.').toDoubleOrNull()?.takeIf { it > 0.0 }
+                    val reps = repsText.toIntOrNull()?.takeIf { it > 0 }
+                    onSave(durSec, speed, incline, dist, reps, notes.trim())
+                }
+            ) { Text("Save") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
     )
 }

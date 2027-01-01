@@ -121,6 +121,9 @@ interface WorkoutDao {
     @Query("SELECT * FROM workout_exercises ORDER BY id ASC")
     suspend fun getAllWorkoutExerciseEntities(): List<WorkoutExerciseEntity>
 
+    @Update
+    suspend fun updateWorkoutExercises(items: List<WorkoutExerciseEntity>)
+
     @Query("SELECT * FROM exercise_sets ORDER BY id ASC")
     suspend fun getAllSetEntities(): List<ExerciseSetEntity>
 

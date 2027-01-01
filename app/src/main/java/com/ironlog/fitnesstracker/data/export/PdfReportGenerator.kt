@@ -125,6 +125,7 @@ object PdfReportGenerator {
         val pushCount = workouts.count { it.workout.category == WorkoutCategory.PUSH }
         val pullCount = workouts.count { it.workout.category == WorkoutCategory.PULL }
         val legCount = workouts.count { it.workout.category == WorkoutCategory.LEG_ABS }
+        val cardioCount = workouts.count { it.workout.category == WorkoutCategory.CARDIO }
 
         canvas.drawRoundRect(MARGIN_X, y, PAGE_WIDTH - MARGIN_X, y + 66f, 8f, 8f, cardFillPaint)
         canvas.drawText("Workouts: $totalWorkouts", MARGIN_X + 14f, y + 22f, bodyBoldPaint)
@@ -136,7 +137,7 @@ object PdfReportGenerator {
             bodyBoldPaint
         )
         canvas.drawText(
-            "Split Breakdown — Push: $pushCount   |   Pull: $pullCount   |   Leg & Abs: $legCount",
+            "Splits — Push: $pushCount  |  Pull: $pullCount  |  Leg & Abs: $legCount  |  Cardio: $cardioCount",
             MARGIN_X + 14f,
             y + 46f,
             bodyPaint
@@ -201,11 +202,12 @@ object PdfReportGenerator {
                 for (we in w.orderedExercises) {
                     ensureSpace(16f)
                     val isTimed = VolumeCalculator.isTimedHoldExercise(we.workoutExercise.exerciseNameSnapshot)
+                    val cardioType = VolumeCalculator.detectCardioType(we.workoutExercise.exerciseNameSnapshot, w.workout.category)
                     val setsSummary = if (we.workoutExercise.hasNoPerformanceRecord || we.orderedSets.isEmpty()) {
                         we.workoutExercise.notes.ifBlank { "No performance record" }
                     } else {
                         we.orderedSets.joinToString(", ") { s ->
-                            VolumeCalculator.formatSetSummary(s, we.workoutExercise.loadTypeSnapshot, isTimed)
+                            VolumeCalculator.formatSetSummary(s, we.workoutExercise.loadTypeSnapshot, isTimed, cardioType)
                         }
                     }
                     canvas.drawText(

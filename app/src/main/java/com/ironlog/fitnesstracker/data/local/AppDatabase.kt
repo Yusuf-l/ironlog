@@ -28,7 +28,7 @@ import com.ironlog.fitnesstracker.data.local.entity.WorkoutPlanEntity
         UserSettingsEntity::class,
         WorkoutPlanEntity::class
     ],
-    version = 4,
+    version = 5,
     exportSchema = true
 )
 @TypeConverters(Converters::class)

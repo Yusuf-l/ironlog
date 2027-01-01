@@ -9,7 +9,8 @@ enum class WorkoutCategory(
 ) {
     PUSH("Push", "Chest, Shoulders, Triceps"),
     PULL("Pull", "Back, Biceps"),
-    LEG_ABS("Leg & Abs", "Legs, Abs")
+    LEG_ABS("Leg & Abs", "Legs, Abs"),
+    CARDIO("Cardio", "Running, Jump Rope, Endurance")
 }
 
 @Serializable

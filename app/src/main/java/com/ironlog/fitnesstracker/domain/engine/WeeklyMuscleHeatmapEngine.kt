@@ -3,6 +3,7 @@ package com.ironlog.fitnesstracker.domain.engine
 import com.ironlog.fitnesstracker.data.local.ExerciseMuscleCatalog
 import com.ironlog.fitnesstracker.data.local.entity.SetType
 import com.ironlog.fitnesstracker.data.local.entity.TargetMuscle
+import com.ironlog.fitnesstracker.data.local.entity.WorkoutCategory
 import com.ironlog.fitnesstracker.data.local.entity.WorkoutStatus
 import com.ironlog.fitnesstracker.data.local.relation.WorkoutWithExercises
 import java.time.DayOfWeek
@@ -119,8 +120,10 @@ object WeeklyMuscleHeatmapEngine {
         val contributionsMap = mutableMapOf<TargetMuscle, MutableList<MuscleContribution>>()
 
         for (w in rangeWorkouts) {
+            if (w.workout.category == WorkoutCategory.CARDIO) continue
             for (we in w.orderedExercises) {
                 if (we.workoutExercise.hasNoPerformanceRecord) continue
+                if (VolumeCalculator.detectCardioType(we.workoutExercise.exerciseNameSnapshot) != CardioExerciseType.NONE) continue
                 val workingSetsCount = we.orderedSets.count { s ->
                     s.set.isCompleted && s.set.setType != SetType.WARMUP &&
                         (s.set.reps != null || s.set.weightKg != null || s.stages.isNotEmpty())

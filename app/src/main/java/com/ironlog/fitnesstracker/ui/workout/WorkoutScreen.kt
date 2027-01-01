@@ -367,6 +367,7 @@ fun WorkoutScreen(
                     itemsIndexed(exercises, key = { _, item -> item.workoutExercise.id }) { idx, we ->
                         ExerciseLogCard(
                             workoutExercise = we,
+                            workoutCategory = activeWorkout.workout.category,
                             comparison = state.comparisonsByWeId[we.workoutExercise.id],
                             weightIncrementKg = state.settings.weightIncrementKg,
                             dumbbellVolumeMode = state.settings.dumbbellVolumeMode,
@@ -378,6 +379,9 @@ fun WorkoutScreen(
                             onDuplicateSet = { setId -> viewModel.duplicateSet(we.workoutExercise.id, setId) },
                             onUpdateNormalSet = { setId, w, addW, r, type, approx, notes ->
                                 viewModel.updateNormalSet(setId, w, addW, r, type, approx, true, notes)
+                            },
+                            onUpdateCardioSet = { setId, durSec, speed, incline, dist, reps, notes ->
+                                viewModel.updateCardioSet(setId, durSec, speed, incline, dist, reps, notes)
                             },
                             onSaveDropSetStages = { setId, stages, notes ->
                                 viewModel.saveDropSetStages(setId, stages, notes)

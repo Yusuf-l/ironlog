@@ -416,12 +416,65 @@ class DatabaseSeeder @Inject constructor(
             }
         }
 
-        // v1.5.6 & v1.5.10 anatomical corrections: keep built-in secondary muscles aligned with catalog
+        // v1.6.0 ONE-TIME in-place migration: rename existing "Cable Chest Fly" -> "Machine Chest Fly (Pec Deck)"
+        // along with all historical workout_exercises & PR snapshots, so old machine-fly sessions become Machine Chest Fly,
+        // and the loop below inserts a fresh "Cable Chest Fly" as a brand-new exercise.
+        val workoutDao = database.workoutDao()
+        val prDao = database.personalRecordDao()
+        val machineFlySpec = ExerciseMuscleCatalog.findSpec("Machine Chest Fly (Pec Deck)")
+        if (machineFlySpec != null) {
+            val existingMachineFly = exerciseDao.findByNormalizedNameAndCategory(
+                machineFlySpec.normalizedName,
+                WorkoutCategory.PUSH
+            )
+            val existingCableFly = exerciseDao.findByNormalizedNameAndCategory(
+                ExerciseEntity.normalizeExerciseName("Cable Chest Fly"),
+                WorkoutCategory.PUSH
+            )
+            if (existingMachineFly == null && existingCableFly != null && !existingCableFly.isCustom) {
+                runCatching {
+                    exerciseDao.update(
+                        existingCableFly.copy(
+                            name = machineFlySpec.name,
+                            normalizedName = machineFlySpec.normalizedName,
+                            equipment = machineFlySpec.equipment,
+                            primaryMuscles = machineFlySpec.primaryMuscles,
+                            secondaryMuscles = machineFlySpec.secondaryMuscles,
+                            notes = machineFlySpec.notes,
+                            updatedAt = now
+                        )
+                    )
+                    val allWe = workoutDao.getAllWorkoutExerciseEntities()
+                    val cableNorm = ExerciseEntity.normalizeExerciseName("Cable Chest Fly")
+                    val flyHistoryToUpdate = allWe.filter {
+                        it.exerciseId == existingCableFly.id ||
+                            ExerciseEntity.normalizeExerciseName(it.exerciseNameSnapshot) == cableNorm
+                    }.map {
+                        it.copy(
+                            exerciseNameSnapshot = machineFlySpec.name,
+                            equipmentSnapshot = machineFlySpec.equipment,
+                            primaryMusclesSnapshot = machineFlySpec.primaryMuscles,
+                            secondaryMusclesSnapshot = machineFlySpec.secondaryMuscles
+                        )
+                    }
+                    if (flyHistoryToUpdate.isNotEmpty()) {
+                        workoutDao.updateWorkoutExercises(flyHistoryToUpdate)
+                    }
+                    prDao.updateExerciseNameSnapshot(existingCableFly.id, machineFlySpec.name)
+                }
+            }
+        }
+
+        // v1.5.6 & v1.5.10 & v1.6.0 anatomical corrections: keep built-in catalog AND historical
+        // workout_exercises snapshots aligned so Muscle Anatomy reflects newly added secondary muscles
+        // (e.g. LOWER_CHEST on Chest Press / Barbell Bench Press, LOWER_BACK on Seated Row).
         val specsToSyncMuscles = listOf(
             "Seated Row" to WorkoutCategory.PULL,
             "Chest Press" to WorkoutCategory.PUSH,
             "Barbell Bench Press" to WorkoutCategory.PUSH
         )
+        val allHistoricalWe = runCatching { workoutDao.getAllWorkoutExerciseEntities() }.getOrDefault(emptyList())
+        val historicalUpdates = mutableListOf<WorkoutExerciseEntity>()
         for ((exerciseName, cat) in specsToSyncMuscles) {
             val catalogSpec = ExerciseMuscleCatalog.findSpec(exerciseName) ?: continue
             val existingRow = exerciseDao.findByNormalizedNameAndCategory(catalogSpec.normalizedName, cat)
@@ -439,6 +492,24 @@ class DatabaseSeeder @Inject constructor(
                     )
                 }
             }
+            for (we in allHistoricalWe) {
+                val matches = (existingRow != null && we.exerciseId == existingRow.id) ||
+                    ExerciseEntity.normalizeExerciseName(we.exerciseNameSnapshot) == catalogSpec.normalizedName
+                if (matches &&
+                    (we.primaryMusclesSnapshot != catalogSpec.primaryMuscles ||
+                        we.secondaryMusclesSnapshot != catalogSpec.secondaryMuscles)
+                ) {
+                    historicalUpdates.add(
+                        we.copy(
+                            primaryMusclesSnapshot = catalogSpec.primaryMuscles,
+                            secondaryMusclesSnapshot = catalogSpec.secondaryMuscles
+                        )
+                    )
+                }
+            }
+        }
+        if (historicalUpdates.isNotEmpty()) {
+            runCatching { workoutDao.updateWorkoutExercises(historicalUpdates) }
         }
 
         for (spec in ExerciseMuscleCatalog.BUILT_IN_EXERCISES) {

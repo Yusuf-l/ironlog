@@ -21,7 +21,9 @@ import com.ironlog.fitnesstracker.data.local.entity.WorkoutStatus
 import com.ironlog.fitnesstracker.data.local.relation.SetWithStages
 import com.ironlog.fitnesstracker.data.local.relation.WorkoutExerciseWithSets
 import com.ironlog.fitnesstracker.data.local.relation.WorkoutWithExercises
+import com.ironlog.fitnesstracker.domain.engine.CardioExerciseType
 import com.ironlog.fitnesstracker.domain.engine.PersonalRecordEngine
+import com.ironlog.fitnesstracker.domain.engine.VolumeCalculator
 import com.ironlog.fitnesstracker.domain.model.AchievedPrAlert
 import kotlinx.coroutines.flow.Flow
 import java.time.LocalDate
@@ -210,15 +212,8 @@ class WorkoutRepository @Inject constructor(
                 if (suggestedFirst != null) {
                     insertCopiedSet(weId, setNumber = 1, source = suggestedFirst)
                 } else {
-                    workoutDao.insertSet(
-                        ExerciseSetEntity(
-                            workoutExerciseId = weId,
-                            setNumber = 1,
-                            setType = if (exercise.loadType == ExerciseLoadType.BODYWEIGHT) SetType.BODYWEIGHT else SetType.NORMAL,
-                            weightKg = if (exercise.loadType == ExerciseLoadType.BODYWEIGHT) null else 0.0,
-                            reps = 10
-                        )
-                    )
+                    val cardioType = VolumeCalculator.detectCardioType(exercise.name, exercise.category)
+                    workoutDao.insertSet(defaultInitialSetFor(weId, 1, exercise.loadType, cardioType))
                 }
             }
             touchWorkout(workoutId)
@@ -337,15 +332,9 @@ class WorkoutRepository @Inject constructor(
                 val lastStages = workoutDao.getStagesForSet(lastCurrentSet.id)
                 insertCopiedSet(workoutExerciseId, nextSetNum, SetWithStages(lastCurrentSet, lastStages))
             } else {
-                workoutDao.insertSet(
-                    ExerciseSetEntity(
-                        workoutExerciseId = workoutExerciseId,
-                        setNumber = nextSetNum,
-                        setType = if (we.loadTypeSnapshot == ExerciseLoadType.BODYWEIGHT) SetType.BODYWEIGHT else SetType.NORMAL,
-                        weightKg = if (we.loadTypeSnapshot == ExerciseLoadType.BODYWEIGHT) null else 20.0,
-                        reps = 10
-                    )
-                )
+                val workout = workoutDao.getWorkoutWithDetails(we.workoutId)?.workout
+                val cardioType = VolumeCalculator.detectCardioType(we.exerciseNameSnapshot, workout?.category)
+                workoutDao.insertSet(defaultInitialSetFor(workoutExerciseId, nextSetNum, we.loadTypeSnapshot, cardioType))
             }
 
             if (we.hasNoPerformanceRecord) {
@@ -402,6 +391,79 @@ class WorkoutRepository @Inject constructor(
             touchWorkout(we.workoutId)
             recomputePersonalRecordsIfCompleted(we.workoutId)
         }
+    }
+
+    suspend fun updateCardioSet(
+        setId: Long,
+        durationSeconds: Int?,
+        speedKmh: Double?,
+        inclinePercent: Double?,
+        distanceKm: Double?,
+        reps: Int?,
+        notes: String = ""
+    ) {
+        database.withTransaction {
+            val existing = workoutDao.getSetById(setId) ?: return@withTransaction
+            val we = workoutDao.getWorkoutExerciseById(existing.workoutExerciseId) ?: return@withTransaction
+            workoutDao.updateSet(
+                existing.copy(
+                    weightKg = null,
+                    additionalWeightKg = null,
+                    durationSeconds = durationSeconds?.takeIf { it > 0 },
+                    speedKmh = speedKmh?.takeIf { it > 0.0 },
+                    inclinePercent = inclinePercent?.takeIf { it >= 0.0 },
+                    distanceKm = distanceKm?.takeIf { it > 0.0 },
+                    reps = reps?.takeIf { it > 0 },
+                    notes = notes
+                )
+            )
+            touchWorkout(we.workoutId)
+            recomputePersonalRecordsIfCompleted(we.workoutId)
+        }
+    }
+
+    private fun defaultInitialSetFor(
+        workoutExerciseId: Long,
+        setNumber: Int,
+        loadType: ExerciseLoadType,
+        cardioType: CardioExerciseType
+    ): ExerciseSetEntity = when (cardioType) {
+        CardioExerciseType.INDOOR_RUNNING -> ExerciseSetEntity(
+            workoutExerciseId = workoutExerciseId,
+            setNumber = setNumber,
+            setType = SetType.NORMAL,
+            durationSeconds = 20 * 60,
+            speedKmh = 8.0,
+            inclinePercent = 1.0
+        )
+        CardioExerciseType.OUTDOOR_RUNNING -> ExerciseSetEntity(
+            workoutExerciseId = workoutExerciseId,
+            setNumber = setNumber,
+            setType = SetType.NORMAL,
+            durationSeconds = 20 * 60,
+            speedKmh = 9.0,
+            distanceKm = 3.0
+        )
+        CardioExerciseType.JUMP_ROPE -> ExerciseSetEntity(
+            workoutExerciseId = workoutExerciseId,
+            setNumber = setNumber,
+            setType = SetType.BODYWEIGHT,
+            reps = 100,
+            durationSeconds = 60
+        )
+        CardioExerciseType.GENERAL_CARDIO -> ExerciseSetEntity(
+            workoutExerciseId = workoutExerciseId,
+            setNumber = setNumber,
+            setType = SetType.NORMAL,
+            durationSeconds = 15 * 60
+        )
+        CardioExerciseType.NONE -> ExerciseSetEntity(
+            workoutExerciseId = workoutExerciseId,
+            setNumber = setNumber,
+            setType = if (loadType == ExerciseLoadType.BODYWEIGHT) SetType.BODYWEIGHT else SetType.NORMAL,
+            weightKg = if (loadType == ExerciseLoadType.BODYWEIGHT) null else 20.0,
+            reps = 10
+        )
     }
 
     suspend fun saveDropSetStages(

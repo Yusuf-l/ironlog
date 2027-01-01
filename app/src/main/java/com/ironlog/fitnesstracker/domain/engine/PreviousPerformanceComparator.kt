@@ -24,6 +24,7 @@ object PreviousPerformanceComparator {
         val loadType = current.workoutExercise.loadTypeSnapshot
         val prevLoadType = previous?.workoutExercise?.loadTypeSnapshot ?: loadType
         val isTimed = VolumeCalculator.isTimedHoldExercise(current.workoutExercise.exerciseNameSnapshot)
+        val cardioType = VolumeCalculator.detectCardioType(current.workoutExercise.exerciseNameSnapshot)
 
         val prevSets = previous?.orderedSets?.filter { it.set.setType != SetType.WARMUP }.orEmpty()
         val currSets = current.orderedSets.filter { it.set.setType != SetType.WARMUP }
@@ -33,7 +34,7 @@ object PreviousPerformanceComparator {
         } else if (previous.workoutExercise.hasNoPerformanceRecord || prevSets.isEmpty()) {
             listOf("No performance record (${previous.workoutExercise.notes.ifBlank { "notes only" }})")
         } else {
-            prevSets.map { VolumeCalculator.formatSetSummary(it, prevLoadType, isTimed) }
+            prevSets.map { VolumeCalculator.formatSetSummary(it, prevLoadType, isTimed, cardioType) }
         }
 
         val setComparisons = currSets.mapIndexed { index, currSet ->
@@ -44,7 +45,8 @@ object PreviousPerformanceComparator {
                 previousSet = prevSet,
                 loadType = loadType,
                 prevLoadType = prevLoadType,
-                isTimed = isTimed
+                isTimed = isTimed,
+                cardioType = cardioType
             )
         }
 
@@ -102,7 +104,8 @@ object PreviousPerformanceComparator {
         previousSet: SetWithStages?,
         loadType: ExerciseLoadType,
         prevLoadType: ExerciseLoadType,
-        isTimed: Boolean = false
+        isTimed: Boolean = false,
+        cardioType: CardioExerciseType = CardioExerciseType.NONE
     ): SetComparison {
         val currW = extractPrimaryWeight(currentSet, loadType)
         val currR = extractPrimaryReps(currentSet)
@@ -140,10 +143,10 @@ object PreviousPerformanceComparator {
             setNumber = setNumber,
             previousWeightKg = prevW,
             previousReps = prevR,
-            previousSummary = previousSet?.let { VolumeCalculator.formatSetSummary(it, prevLoadType, isTimed) },
+            previousSummary = previousSet?.let { VolumeCalculator.formatSetSummary(it, prevLoadType, isTimed, cardioType) },
             currentWeightKg = currW,
             currentReps = currR,
-            currentSummary = VolumeCalculator.formatSetSummary(currentSet, loadType, isTimed),
+            currentSummary = VolumeCalculator.formatSetSummary(currentSet, loadType, isTimed, cardioType),
             weightDeltaKg = wDelta,
             repsDelta = rDelta,
             direction = direction

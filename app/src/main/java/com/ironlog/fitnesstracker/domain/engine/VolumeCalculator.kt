@@ -3,10 +3,19 @@ package com.ironlog.fitnesstracker.domain.engine
 import com.ironlog.fitnesstracker.data.local.entity.DumbbellVolumeMode
 import com.ironlog.fitnesstracker.data.local.entity.ExerciseLoadType
 import com.ironlog.fitnesstracker.data.local.entity.SetType
+import com.ironlog.fitnesstracker.data.local.entity.WorkoutCategory
 import com.ironlog.fitnesstracker.data.local.relation.SetWithStages
 import com.ironlog.fitnesstracker.data.local.relation.WorkoutExerciseWithSets
 import com.ironlog.fitnesstracker.data.local.relation.WorkoutWithExercises
 import java.util.Locale
+
+enum class CardioExerciseType {
+    NONE,
+    INDOOR_RUNNING,
+    OUTDOOR_RUNNING,
+    JUMP_ROPE,
+    GENERAL_CARDIO
+}
 
 data class SetVolumeResult(
     val weightedVolumeKg: Double?,
@@ -45,6 +54,37 @@ object VolumeCalculator {
         return TIMED_HOLD_EXERCISE_REGEX.containsMatchIn(norm)
     }
 
+    fun detectCardioType(
+        exerciseName: String?,
+        category: WorkoutCategory? = null
+    ): CardioExerciseType {
+        val norm = exerciseName.orEmpty().trim().lowercase(Locale.US).replace('ı', 'i')
+        if (norm.contains("indoor run") || norm.contains("treadmill") || norm.contains("kosu bandi") || norm.contains("koşu band")) {
+            return CardioExerciseType.INDOOR_RUNNING
+        }
+        if (norm.contains("outdoor run") || norm.contains("acik hava kosu") || norm.contains("açık hava koşu")) {
+            return CardioExerciseType.OUTDOOR_RUNNING
+        }
+        if (norm.contains("jump rope") || norm.contains("skipping") || norm.contains("ip atla")) {
+            return CardioExerciseType.JUMP_ROPE
+        }
+        if (category == WorkoutCategory.CARDIO ||
+            listOf("running", "cycling", "rowing", "elliptical", "stairmaster", "cardio", "kardiyo", "kardio").any { norm.contains(it) }
+        ) {
+            return CardioExerciseType.GENERAL_CARDIO
+        }
+        return CardioExerciseType.NONE
+    }
+
+    fun formatDuration(seconds: Int?): String {
+        if (seconds == null || seconds <= 0) return "—"
+        return when {
+            seconds < 60 -> "${seconds}s"
+            seconds % 60 == 0 -> "${seconds / 60} min"
+            else -> "${seconds / 60}m ${seconds % 60}s"
+        }
+    }
+
     /**
      * Only true suspended / full-bodyweight bar & dip movements (Pull-ups, Chin-ups, Dips,
      * Muscle-up and their derivatives) count Settings bodyweightKg toward lifted volume.
@@ -74,6 +114,19 @@ object VolumeCalculator {
         val set = setWithStages.set
         if (!set.isCompleted) {
             return SetVolumeResult(null, null, null, hasIncompleteData = true)
+        }
+
+        val hasCardioMetrics = set.durationSeconds != null ||
+            set.speedKmh != null ||
+            set.inclinePercent != null ||
+            set.distanceKm != null
+        if (hasCardioMetrics && set.weightKg == null && set.additionalWeightKg == null && set.setType != SetType.DROP_SET) {
+            return SetVolumeResult(
+                weightedVolumeKg = null,
+                bodyweightReps = set.reps?.takeIf { it > 0 },
+                additionalWeightVolumeKg = null,
+                hasIncompleteData = false
+            )
         }
 
         val multiplier = dumbbellMultiplier(loadType, dumbbellVolumeMode)
@@ -184,6 +237,9 @@ object VolumeCalculator {
         if (exercise.workoutExercise.hasNoPerformanceRecord || exercise.sets.isEmpty()) {
             return null
         }
+        if (detectCardioType(exercise.workoutExercise.exerciseNameSnapshot) != CardioExerciseType.NONE) {
+            return null
+        }
         val includeBw = countsBodyweightTowardVolume(exercise.workoutExercise.exerciseNameSnapshot)
         var sum = 0.0
         var hasAnyValid = false
@@ -206,6 +262,9 @@ object VolumeCalculator {
 
     fun calculateExerciseTotalReps(exercise: WorkoutExerciseWithSets): Int? {
         if (exercise.workoutExercise.hasNoPerformanceRecord || exercise.sets.isEmpty()) {
+            return null
+        }
+        if (detectCardioType(exercise.workoutExercise.exerciseNameSnapshot) != CardioExerciseType.NONE) {
             return null
         }
         var total = 0
@@ -253,9 +312,29 @@ object VolumeCalculator {
     fun formatSetSummary(
         setWithStages: SetWithStages,
         loadType: ExerciseLoadType,
-        isTimed: Boolean = false
+        isTimed: Boolean = false,
+        cardioType: CardioExerciseType = CardioExerciseType.NONE
     ): String {
         val set = setWithStages.set
+        val hasCardioFields = set.durationSeconds != null ||
+            set.speedKmh != null ||
+            set.inclinePercent != null ||
+            set.distanceKm != null
+        if (cardioType != CardioExerciseType.NONE || (hasCardioFields && set.weightKg == null && set.additionalWeightKg == null && set.setType != SetType.DROP_SET)) {
+            val parts = buildList {
+                if (cardioType == CardioExerciseType.JUMP_ROPE) {
+                    set.reps?.takeIf { it > 0 }?.let { add("$it reps") }
+                    set.durationSeconds?.takeIf { it > 0 }?.let { add(formatDuration(it)) }
+                } else {
+                    set.durationSeconds?.takeIf { it > 0 }?.let { add(formatDuration(it)) }
+                    set.speedKmh?.takeIf { it > 0.0 }?.let { add("${formatWeight(it)} km/h") }
+                    set.inclinePercent?.takeIf { it > 0.0 }?.let { add("${formatWeight(it)}% incl") }
+                    set.distanceKm?.takeIf { it > 0.0 }?.let { add("${formatWeight(it)} km") }
+                    set.reps?.takeIf { it > 0 }?.let { add("$it reps") }
+                }
+            }
+            return parts.joinToString(" · ").ifEmpty { "Cardio set" }
+        }
         if (set.setType == SetType.DROP_SET && setWithStages.stages.isNotEmpty()) {
             if (loadType == ExerciseLoadType.BODYWEIGHT) {
                 return setWithStages.orderedStages.joinToString(" → ") { stage ->

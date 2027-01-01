@@ -240,6 +240,7 @@ fun CreateCustomExerciseDialog(
                 WorkoutCategory.PUSH -> MuscleGroup.CHEST
                 WorkoutCategory.PULL -> MuscleGroup.BACK
                 WorkoutCategory.LEG_ABS -> MuscleGroup.LEGS
+                WorkoutCategory.CARDIO -> MuscleGroup.FULL_BODY
             }
         )
     }

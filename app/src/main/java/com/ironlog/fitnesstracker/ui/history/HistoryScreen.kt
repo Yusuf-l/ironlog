@@ -199,11 +199,12 @@ fun HistoryScreen(
                         Spacer(modifier = Modifier.height(6.dp))
                         workout.orderedExercises.take(4).forEach { we ->
                             val isTimed = VolumeCalculator.isTimedHoldExercise(we.workoutExercise.exerciseNameSnapshot)
+                            val cardioType = VolumeCalculator.detectCardioType(we.workoutExercise.exerciseNameSnapshot, workout.workout.category)
                             val setsStr = if (we.workoutExercise.hasNoPerformanceRecord || we.orderedSets.isEmpty()) {
                                 "No record"
                             } else {
                                 we.orderedSets.joinToString("  |  ") { s ->
-                                    VolumeCalculator.formatSetSummary(s, we.workoutExercise.loadTypeSnapshot, isTimed)
+                                    VolumeCalculator.formatSetSummary(s, we.workoutExercise.loadTypeSnapshot, isTimed, cardioType)
                                 }
                             }
                             Text(
@@ -339,9 +340,10 @@ private fun WorkoutDetailDialog(
                                 )
                             } else {
                                 val isTimed = VolumeCalculator.isTimedHoldExercise(we.workoutExercise.exerciseNameSnapshot)
+                                val cardioType = VolumeCalculator.detectCardioType(we.workoutExercise.exerciseNameSnapshot, workout.workout.category)
                                 we.orderedSets.forEach { s ->
                                     Text(
-                                        text = "Set ${s.set.setNumber}: ${VolumeCalculator.formatSetSummary(s, we.workoutExercise.loadTypeSnapshot, isTimed)}",
+                                        text = "Set ${s.set.setNumber}: ${VolumeCalculator.formatSetSummary(s, we.workoutExercise.loadTypeSnapshot, isTimed, cardioType)}",
                                         style = MaterialTheme.typography.bodySmall
                                     )
                                 }

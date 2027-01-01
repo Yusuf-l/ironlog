@@ -335,4 +335,92 @@ class VolumeCalculatorTest {
         assertEquals(10.0, PreviousPerformanceComparator.extractPrimaryWeight(bwDrop, ExerciseLoadType.BODYWEIGHT)!!, 0.001)
         assertEquals(10.0 * (1.0 + 8.0 / 30.0), OneRmCalculator.calculateBestSet1Rm(bwDrop, ExerciseLoadType.BODYWEIGHT)!!, 0.001)
     }
+
+    @Test
+    fun machineChestFlyAndCableChestFly_bothExistWithDistinctMusclesAndEquipment() {
+        val machineFly = ExerciseMuscleCatalog.findSpec("Machine Chest Fly (Pec Deck)")
+        val cableFly = ExerciseMuscleCatalog.findSpec("Cable Chest Fly")
+
+        assertNotNull(machineFly)
+        assertEquals(EquipmentType.MACHINE, machineFly!!.equipment)
+        assertEquals(listOf(TargetMuscle.MID_CHEST), machineFly.primaryMuscles)
+        assertTrue(TargetMuscle.LOWER_CHEST in machineFly.secondaryMuscles)
+
+        assertNotNull(cableFly)
+        assertEquals(EquipmentType.CABLE, cableFly!!.equipment)
+        assertEquals(listOf(TargetMuscle.MID_CHEST, TargetMuscle.LOWER_CHEST), cableFly.primaryMuscles)
+    }
+
+    @Test
+    fun cardioExercises_detectTypeFormatMetricsAndSkipStrengthCycle() {
+        assertEquals(CardioExerciseType.INDOOR_RUNNING, VolumeCalculator.detectCardioType("Indoor Running"))
+        assertEquals(CardioExerciseType.OUTDOOR_RUNNING, VolumeCalculator.detectCardioType("Outdoor Running"))
+        assertEquals(CardioExerciseType.JUMP_ROPE, VolumeCalculator.detectCardioType("Jump Rope"))
+
+        val indoor = SetWithStages(
+            set = ExerciseSetEntity(
+                id = 40,
+                workoutExerciseId = 40,
+                setNumber = 1,
+                durationSeconds = 20 * 60,
+                speedKmh = 10.5,
+                inclinePercent = 6.0
+            ),
+            stages = emptyList()
+        )
+        assertEquals(
+            "20 min · 10.5 km/h · 6% incl",
+            VolumeCalculator.formatSetSummary(indoor, ExerciseLoadType.STANDARD, cardioType = CardioExerciseType.INDOOR_RUNNING)
+        )
+        assertNull(VolumeCalculator.calculateSetVolume(indoor, ExerciseLoadType.STANDARD).weightedVolumeKg)
+
+        val outdoor = SetWithStages(
+            set = ExerciseSetEntity(
+                id = 41,
+                workoutExerciseId = 41,
+                setNumber = 1,
+                durationSeconds = 30 * 60,
+                speedKmh = 9.5,
+                distanceKm = 4.75
+            ),
+            stages = emptyList()
+        )
+        assertEquals(
+            "30 min · 9.5 km/h · 4.75 km",
+            VolumeCalculator.formatSetSummary(outdoor, ExerciseLoadType.BODYWEIGHT, cardioType = CardioExerciseType.OUTDOOR_RUNNING)
+        )
+
+        val jumpRope = SetWithStages(
+            set = ExerciseSetEntity(
+                id = 42,
+                workoutExerciseId = 42,
+                setNumber = 1,
+                setType = SetType.BODYWEIGHT,
+                reps = 120,
+                durationSeconds = 60
+            ),
+            stages = emptyList()
+        )
+        assertEquals(
+            "120 reps · 1 min",
+            VolumeCalculator.formatSetSummary(jumpRope, ExerciseLoadType.BODYWEIGHT, cardioType = CardioExerciseType.JUMP_ROPE)
+        )
+
+        // Cardio sessions do NOT break Push -> Pull -> Leg & Abs rotation
+        val pushW = com.ironlog.fitnesstracker.data.local.entity.WorkoutEntity(
+            id = 1,
+            dateEpochDay = 20000,
+            startedAtMillis = 1000,
+            finishedAtMillis = 2000,
+            category = com.ironlog.fitnesstracker.data.local.entity.WorkoutCategory.PUSH,
+            status = com.ironlog.fitnesstracker.data.local.entity.WorkoutStatus.COMPLETED
+        )
+        val cardioW = pushW.copy(
+            id = 2,
+            dateEpochDay = 20001,
+            category = com.ironlog.fitnesstracker.data.local.entity.WorkoutCategory.CARDIO
+        )
+        val resolved = WorkoutCycleResolver.resolve(listOf(pushW, cardioW))
+        assertEquals(com.ironlog.fitnesstracker.data.local.entity.WorkoutCategory.PULL, resolved.nextRecommendedCategory)
+    }
 }

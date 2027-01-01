@@ -305,6 +305,28 @@ class WorkoutViewModel @Inject constructor(
         }
     }
 
+    fun updateCardioSet(
+        setId: Long,
+        durationSeconds: Int?,
+        speedKmh: Double?,
+        inclinePercent: Double?,
+        distanceKm: Double?,
+        reps: Int?,
+        notes: String = ""
+    ) {
+        viewModelScope.launch {
+            workoutRepository.updateCardioSet(
+                setId = setId,
+                durationSeconds = durationSeconds,
+                speedKmh = speedKmh,
+                inclinePercent = inclinePercent,
+                distanceKm = distanceKm,
+                reps = reps,
+                notes = notes
+            )
+        }
+    }
+
     fun saveDropSetStages(setId: Long, stages: List<DropStageDraft>, notes: String = "") {
         viewModelScope.launch {
             workoutRepository.saveDropSetStages(setId, stages, notes)

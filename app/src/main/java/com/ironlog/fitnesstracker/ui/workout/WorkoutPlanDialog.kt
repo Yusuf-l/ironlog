@@ -56,6 +56,7 @@ private val CUSTOM_SPLIT_PRESETS: List<Pair<String, WorkoutCategory>> = listOf(
     "Push" to WorkoutCategory.PUSH,
     "Pull" to WorkoutCategory.PULL,
     "Leg & Abs" to WorkoutCategory.LEG_ABS,
+    "Cardio" to WorkoutCategory.CARDIO,
     "Legs" to WorkoutCategory.LEG_ABS,
     "Abs" to WorkoutCategory.LEG_ABS,
     "Chest" to WorkoutCategory.PUSH,
@@ -71,6 +72,7 @@ internal fun inferSplitCategory(label: String, fallback: WorkoutCategory): Worko
     val l = label.trim().lowercase(Locale.US).replace('ı', 'i')
     if (l.isEmpty()) return fallback
     return when {
+        listOf("cardio", "kardiyo", "kardio", "run", "kosu", "koşu", "jump rope", "ip").any { l.contains(it) } -> WorkoutCategory.CARDIO
         listOf("pull", "back", "sırt", "sirt", "bicep").any { l.contains(it) } -> WorkoutCategory.PULL
         listOf("leg", "bacak", "abs", "core", "karın", "karin", "lower").any { l.contains(it) } -> WorkoutCategory.LEG_ABS
         listOf("push", "chest", "göğüs", "gogus", "shoulder", "omuz", "tricep").any { l.contains(it) } -> WorkoutCategory.PUSH

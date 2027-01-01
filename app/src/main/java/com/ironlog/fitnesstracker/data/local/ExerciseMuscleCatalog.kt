@@ -298,12 +298,22 @@ object ExerciseMuscleCatalog {
             notes = "Mild decline (15°–20°) Smith machine press for lower & mid chest"
         ),
         BuiltInExerciseSpec(
+            name = "Machine Chest Fly (Pec Deck)",
+            muscleGroup = MuscleGroup.CHEST,
+            primaryMuscles = listOf(MID_CHEST),
+            secondaryMuscles = listOf(UPPER_CHEST, LOWER_CHEST, FRONT_DELTS),
+            equipment = EquipmentType.MACHINE,
+            category = WorkoutCategory.PUSH,
+            notes = "Seated pec deck / machine chest fly"
+        ),
+        BuiltInExerciseSpec(
             name = "Cable Chest Fly",
             muscleGroup = MuscleGroup.CHEST,
             primaryMuscles = listOf(MID_CHEST, LOWER_CHEST),
-            secondaryMuscles = listOf(FRONT_DELTS),
+            secondaryMuscles = listOf(UPPER_CHEST, FRONT_DELTS),
             equipment = EquipmentType.CABLE,
-            category = WorkoutCategory.PUSH
+            category = WorkoutCategory.PUSH,
+            notes = "Standing cable chest fly / crossover"
         ),
         BuiltInExerciseSpec(
             name = "Dips",
@@ -484,6 +494,37 @@ object ExerciseMuscleCatalog {
             equipment = EquipmentType.BODYWEIGHT,
             category = WorkoutCategory.LEG_ABS,
             loadType = ExerciseLoadType.BODYWEIGHT
+        ),
+
+        // ==================== CARDIO ====================
+        BuiltInExerciseSpec(
+            name = "Indoor Running",
+            muscleGroup = MuscleGroup.FULL_BODY,
+            primaryMuscles = listOf(QUADS, CALVES),
+            secondaryMuscles = listOf(HAMSTRINGS, GLUTES),
+            equipment = EquipmentType.MACHINE,
+            category = WorkoutCategory.CARDIO,
+            notes = "Treadmill running / incline walk (time, speed, incline)"
+        ),
+        BuiltInExerciseSpec(
+            name = "Outdoor Running",
+            muscleGroup = MuscleGroup.FULL_BODY,
+            primaryMuscles = listOf(QUADS, CALVES),
+            secondaryMuscles = listOf(HAMSTRINGS, GLUTES),
+            equipment = EquipmentType.BODYWEIGHT,
+            category = WorkoutCategory.CARDIO,
+            loadType = ExerciseLoadType.BODYWEIGHT,
+            notes = "Outdoor run (time, speed, distance)"
+        ),
+        BuiltInExerciseSpec(
+            name = "Jump Rope",
+            muscleGroup = MuscleGroup.FULL_BODY,
+            primaryMuscles = listOf(CALVES),
+            secondaryMuscles = listOf(QUADS, FOREARMS, OBLIQUES_CORE),
+            equipment = EquipmentType.OTHER,
+            category = WorkoutCategory.CARDIO,
+            loadType = ExerciseLoadType.BODYWEIGHT,
+            notes = "Jump rope sets (reps & duration in seconds)"
         )
     )
 

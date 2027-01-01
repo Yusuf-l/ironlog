@@ -28,7 +28,7 @@ object WorkoutCycleResolver {
 
     fun resolve(completedWorkouts: List<WorkoutEntity>): CycleStatus {
         val latestCompleted = completedWorkouts
-            .filter { it.status == WorkoutStatus.COMPLETED }
+            .filter { it.status == WorkoutStatus.COMPLETED && it.category in DEFAULT_CYCLE }
             .maxWithOrNull(
                 compareBy<WorkoutEntity> { it.dateEpochDay }
                     .thenBy { it.finishedAtMillis ?: it.startedAtMillis }
